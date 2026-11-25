@@ -122,9 +122,11 @@ recompilar los ~33 dependientes; solo `pcre2`, `tcl` y `tk`.
 
 ## 7. Nota operativa del agente
 
-En el entorno del agente, `doas` está bloqueado como orden directa, pero
-se ejecuta con `zsh -c "doas ..."`. Útil solo para esta herramienta; no es
-parte del flujo normal de adJ.
+Las particularidades de la VM de desarrollo con IA (bloqueo de `doas`,
+topología vmd/NFS, rutas del NFS) están en
+[aprendizajes-entorno-vm.md](aprendizajes-entorno-vm.md), generado por
+`arboldd/usr/local/adJ/prep-vm-ia-*`. Aquí sólo quedan patrones que valen
+para cualquier máquina.
 
 ---
 
@@ -529,23 +531,23 @@ nada. Para reconstruir: `rm /usr/ports/packages/amd64/all/m-*.tgz` (o
 `m/doc/packaging.md`: `m --version` 0.37.12, `m contract:compile` (solc nativo
 0.8.37), `man m` y el pkg-readme; `ai:framework` (mpdj) ya NO está.
 
-## 29. Archivos grandes: escribir siempre en el NFS `/var/www/adJ-ia/adJ`
+## 29. Archivos grandes: escribirlos fuera del disco raíz
 
-**Patrón**: en esta VM de desarrollo, `/` (y por tanto `/tmp`, `/home`,
-`/usr/src`) es un disco local de 42 GB que se llena con facilidad: los objetos
-de ports (`/build/pobj`) rondan los 8 GB y los sets de instalación otros 5. Un
-solo `virtual.raw` de QEMU (30 GB) o una imagen `.img` (6 GB) agotan el espacio
-y rompen los builds con `No space left on device` sin mensaje claro (el log del
-script queda vacío).
+**Patrón**: el disco raíz de una máquina de construcción (y por tanto `/tmp`,
+`/home`, `/usr/src`) es pequeño frente a lo que consume la obra: los objetos
+de ports (`/build/pobj`) rondan los 8 GB y los sets de instalación otros 5.
+Un solo `virtual.raw` de QEMU (30 GB) o una imagen `.img` (6 GB) agotan el
+espacio y rompen los builds con `No space left on device` sin mensaje claro
+(el log del script queda vacío).
 
 **Detección**: `df -h /` al 100% con pocos MB libres; `du -xsh /var/www/*`
 para confirmar qué ocupa el disco local; `write` creativo falla aunque el
-archivo destino esté en el NFS (el *temporal* va a `/`).
+archivo destino esté en un filesystem grande (el *temporal* va a `/`).
 
 **Resolución**: escribir todo artefacto grande (imágenes ISO/IMG/RAW, árboles
-de scratch, tarballs extraídos, logs de compilación) bajo `/var/www/adJ-ia/adJ`,
-que es el NFS con 1,3 TB libres. En scripts, exponer una variable con valor por
-omisión, como en `hdes/creaimg.sh`:
+de scratch, tarballs extraídos, logs de compilación) en el filesystem grande
+que comparte la VM con su anfitrión. En scripts, exponer una variable con
+valor por omisión, como en `hdes/creaimg.sh`:
 
 ```sh
 DIRIMG="${1:-${DIRIMG:-/var/www/adJ-ia/adJ}}"
@@ -554,6 +556,10 @@ DIRIMG="${1:-${DIRIMG:-/var/www/adJ-ia/adJ}}"
 Pasar esa ruta también al `make` del instalador
 (`RELDIR=$RELDIR RELXDIR=$RELXDIR make`), porque `/usr/src/distrib/amd64/iso`
 tiene rutas fijas por omisión en `/home/rel-*`.
+
+La ruta concreta, el tamaño de los discos y la topología NFS de la VM de
+desarrollo con IA están en
+[aprendizajes-entorno-vm.md](aprendizajes-entorno-vm.md).
 
 **Ejemplo (7.9p1)**: `hdes/qemu-autoinstall.js` escribía `virtual.raw` y la ISO
 serial en `/tmp`; se movieron al repositorio. `hdes/creaimg.sh` construía en

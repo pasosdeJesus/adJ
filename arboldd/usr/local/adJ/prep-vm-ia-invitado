@@ -8,18 +8,32 @@
 # Configuración esperada en el ambiente:
 #   IA_USER     - Usuario que usará Crush/DeepSeek (requerido)
 #   NFS_SERVER  - IP o nombre del servidor NFS (opcional, ej: 100.64.1.2)
-#   NFS_PATH    - Ruta exportada en el servidor NFS (opcional, ej: /var/www)
-# Si no se definen NFS_*, /var/www será directorio local.
+#   NFS_PATH    - Ruta exportada en el servidor NFS (opcional, ej: /var/www/adJ-ia)
+# Si no se definen NFS_*, la ruta por omisión es el export de
+# prep-vm-ia-anfitrion (/var/www/adJ-ia) y, si no hay NFS, se crea local.
 
 # NFS_SERVER y NFS_PATH se detectan automáticamente o se reciben del ambiente.
-# Con 'local interface' de vmd, el anfitrión es el gateway de la VM.
-# vmd asigna IP 100.64.N.3 a la VM y 100.64.N.1 al anfitrión via DHCP interno.
+# Con 'local interface' de vmd el anfitrión es el gateway de la VM, pero
+# prep-vm-ia-anfitrion también le asigna RED_IP_HOST (100.64.N.2) en la
+# interfaz puente. Se prueban esa IP, el gateway y el respaldo estático en
+# ese orden, y se usa la primera desde la que se pueda montar.
+
+NFS_EXPORT="${NFS_EXPORT:-/var/www/adJ-ia}"
 
 if [ -z "${NFS_SERVER}" ]; then
-	NFS_SERVER=$(route -n get default 2>/dev/null | awk '/gateway/ {print $2}')
+	GW=$(route -n get default 2>/dev/null | awk '/gateway/ {print $2}')
+	for srv in 100.64.1.2 "${GW}" 100.64.1.1; do
+		[ -z "$srv" ] && continue
+		if doas mount -t nfs "${srv}:/" /mnt 2>/dev/null; then
+			doas umount /mnt 2>/dev/null || true
+			NFS_SERVER="$srv"
+			break
+		fi
+	done
 fi
-NFS_SERVER="${NFS_SERVER:-100.64.1.1}"
-NFS_PATH="${NFS_PATH:-/var/www}"
+NFS_SERVER="${NFS_SERVER:-100.64.1.2}"
+NFS_PATH="${NFS_PATH:-${NFS_EXPORT}}"
+MENSAJE_NFS=""
 
 set -e
 
@@ -87,6 +101,18 @@ if [ -n "${NFS_SERVER}" ] && [ -n "${NFS_PATH}" ]; then
 				"${NFS_SERVER}:${NFS_PATH}" "$dir" 2>/dev/null || true
 			if ! grep -q " ${dir} " /etc/fstab 2>/dev/null; then
 				echo "${NFS_SERVER}:${NFS_PATH} ${dir} nfs ${opts} 0 0" >> /etc/fstab
+			fi
+			# Enlace compatible con las rutas de construccion de adJ:
+			# el NFS se monta en NFS_PATH y /var/www/adJ-ia apunta alli.
+			if [ "${NFS_PATH}" != "/var/www/adJ-ia" ]; then
+				if [ -d /var/www/adJ-ia ] && \
+				    ! mount | grep -q " on /var/www/adJ-ia "; then
+					MENSAJE_NFS="/var/www/adJ-ia existe como directorio local;
+    moverlo a ${NFS_PATH}/adJ-ia y reemplazarlo por un enlace"
+				elif [ ! -e /var/www/adJ-ia ]; then
+					ln -s "${NFS_PATH}/adJ-ia" /var/www/adJ-ia
+					echo "  + /var/www/adJ-ia -> ${NFS_PATH}/adJ-ia"
+				fi
 			fi
 			echo "  + ${dir} montado via NFS"
 		fi
@@ -159,24 +185,13 @@ if [ ! -f "$CRUSH_JSON" ]; then
       "base_url": "https://api.deepseek.com/v1",
       "api_key": "DEEPSEEK_API_KEY",
       "models": [
-        { "id": "deepseek-chat", "name": "DeepSeek V4" },
-        { "id": "deepseek-reasoner", "name": "DeepSeek Reasoner" }
+        { "id": "deepseek-v4-flash", "name": "DeepSeek V4 Flash" }
       ]
     }
   },
   "options": {
     "tui": {
       "transparent": false
-    }
-  },
-  "providers-x": {
-    "deepseek-thinking": {
-      "type": "anthropic",
-      "base_url": "https://api.deepseek.com/anthropic",
-      "api_key": "DEEPSEEK_API_KEY",
-      "models": [
-        { "id": "deepseek-reasoner", "name": "DeepSeek Thinking" }
-      ]
     }
   }
 }
@@ -235,3 +250,6 @@ echo "=== prep-vm-ia completado ==="
 echo "Recuerde reemplazar DEEPSEEK_API_KEY en ${CRUSH_JSON}"
 echo "Si m no está disponible, puede usar el árbol de desarrollo:"
 echo "  ~/comp/m/bin/m ai:framework"
+if [ -n "${MENSAJE_NFS}" ]; then
+	echo "! ${MENSAJE_NFS}"
+fi

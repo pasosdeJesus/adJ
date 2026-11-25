@@ -117,10 +117,15 @@ Novedades tomadas de <https://www.openbsd.org/80.html>
   descargarlos desde Chromium.
 * Nuevos scripts para preparar máquinas virtuales de desarrollo con IA
   (vmd + NFS + crush), en `/usr/local/adJ/`:
-  * `prep-vm-ia-anfitrion` — crea la VM en el anfitrión, exporta `/var/www`
-    por NFS y opcionalmente autoinstala adJ desde la ISO.
+  * `prep-vm-ia-anfitrion` — crea la VM en el anfitrión, exporta
+    `/var/www/adJ-ia` por NFS y opcionalmente autoinstala adJ desde la ISO.
   * `prep-vm-ia-invitado` — configura una VM adJ ya instalada (Go, Crush,
-    montaje NFS, timecounter, ntpd).
+    montaje NFS, timecounter, ntpd); deja el catálogo de modelos limitado a
+    `deepseek-v4-flash`, enlaza `/var/www/adJ-ia` con el export del
+    anfitrión y detecta `NFS_SERVER` probando `100.64.N.2`, el gateway y
+    `100.64.1.1`.
+  * El entorno que estos scripts producen está descrito en
+    `doc/aprendizajes-entorno-vm.md`.
 
 ### 3.3 Paquetes
 
