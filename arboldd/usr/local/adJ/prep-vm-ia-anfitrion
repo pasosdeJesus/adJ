@@ -302,17 +302,16 @@ conf_vm() {
 	grep -q '^[ 	]*vm[ 	][ 	]*"'"${VM_NOMBRE}"'"' /etc/vm.conf 2>/dev/null
 }
 if ! conf_vm; then
+  # vmd deduce el formato del nombre, pero se declara qcow2 explicito para
+  # que no dependa de la extension (vm.conf(5): disk path [format qcow2|raw]).
   cat >> /etc/vm.conf << FINVM
 # VM para Crush/DeepSeek - generada por prep-vm-ia-anfitrion
 vm "${VM_NOMBRE}" {
   memory ${VM_MEMORIA}
   enable
-  disk "${VM_DISCO}"
   local interface
   owner ${VM_USUARIO}
-  # Respaldo si la red local no entrega IP; con DHCP de la red manda el
-  # primer candado usado (vm.conf(5): "-r" tras DHCP).
-  inet ${OFERTA_DHCP}/12
+  disk "${VM_DISCO}" format qcow2
 }
 FINVM
   doas vmctl reload 2>/dev/null || rcctl restart vmd 2>/dev/null || true
