@@ -323,6 +323,12 @@ if [ -z "${INSTALAR}" ]; then
 fi
 
 if [ "$INSTALAR" = "s" ]; then
+  # De donde salen los juegos: el CD los trae en su raiz (Localizacion cd0).
+  if [ "$MEDIO" = "cdrom" ]; then
+    FUENTE_SETS="${FUENTE_SETS:-cd0}"
+  else
+    FUENTE_SETS="${FUENTE_SETS:-http}"
+  fi
   eval $(stat -s $VM_DISCO)
   tamvmdisco=$st_size
 
@@ -352,6 +358,7 @@ Usar (T)odo el disco MBR, todo el disco (G)PT o (E)ditar = ${PARTICION}
 URL de la plantilla de autoparticionado para disklabel = http://${RED_IP_HOST}/template.disklabel
 Usar distribucion (A)utolocalizada, (E)ditarla, o (C)rear una distribucion = a
 Ruta a componentes = /
+Localizacion? (cd0 disk http nfs o 'listo') = ${FUENTE_SETS}
 Continuar en todo caso = si
 Continuar sin verificacion = si
 Set to = si
