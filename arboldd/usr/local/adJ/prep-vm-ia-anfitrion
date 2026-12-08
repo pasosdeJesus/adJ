@@ -28,7 +28,6 @@
 #                 ejecuta (sin llave la VM quedaria solo con consola)
 #   ZONA_HORARIA- Zona horaria (defecto: America/Bogota)
 #   DNS_SERVER  - Servidor DNS para la VM (defecto: 8.8.8.8)
-#   VMD_ID      - Identificador de VM en vmd (defecto: primer número libre)
 #   OFERTA_DHCP - Respaldo de DHCP por si la red local no entrega IP
 #                 (defecto: 100.64.1.254)
 #   ANFITRION_BASE - Subred de VMs (defecto: 100.64.1.)
@@ -311,8 +310,6 @@ if ! conf_vm; then
   cat >> /etc/vm.conf << FINVM
 # VM para Crush/DeepSeek - generada por prep-vm-ia-anfitrion
 vm "${VM_NOMBRE}" {
-  ${VMD_ID} {
-  }
   memory ${VM_MEMORIA}
   enable
   disk "${VM_DISCO}"
@@ -324,7 +321,7 @@ vm "${VM_NOMBRE}" {
 }
 FINVM
   doas vmctl reload 2>/dev/null || rcctl restart vmd 2>/dev/null || true
-  echo "  + VM ${VM_NOMBRE} configurada en /etc/vm.conf (instancia ${VMD_ID})"
+  echo "  + VM ${VM_NOMBRE} configurada en /etc/vm.conf"
 else
   echo "  = VM ${VM_NOMBRE} ya configurada (definicion activa)"
 fi
