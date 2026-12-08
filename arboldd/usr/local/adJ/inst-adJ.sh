@@ -247,6 +247,17 @@ if (test "$?" != "0") then {
 	echo "   Saltando..."  >> /var/www/tmp/inst-adJ.bitacora;
 } fi;
 user mod -g $uadJ $uadJ
+# Conservar el uid del anfitrion cuando se pide con UIDCUENTA (NFS sin
+# maproot compara uid numerico). Ej: UIDCUENTA=1001 /inst-adJ.sh
+if [ "$UIDCUENTA" != "" ] ; then
+	uidact=$(userinfo $uadJ | grep "^uid" | sed -e "s/.*uid: //")
+	if [ "$uidact" != "$UIDCUENTA" ] ; then
+		echo "* Cambiando uid de $uadJ a $UIDCUENTA" >> /var/www/tmp/inst-adJ.bitacora;
+		usermod -u $UIDCUENTA $uadJ >> /var/www/tmp/inst-adJ.bitacora 2>&1
+		groupmod -g $UIDCUENTA $uadJ >> /var/www/tmp/inst-adJ.bitacora 2>&1
+		chown -R $uadJ:$uadJ /home/$uadJ 2> /dev/null
+	fi
+fi
 user mod -G users $uadJ
 user mod -G staff $uadJ
 user mod -G operator $uadJ

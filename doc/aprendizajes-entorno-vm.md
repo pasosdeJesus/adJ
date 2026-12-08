@@ -95,6 +95,18 @@ pass in proto { udp tcp } from 100.64.0.0/10 to any port domain rdr-to 8.8.8.8 p
 `ifconfig <interfaz> group egress`. Sin esas reglas las VM salen sin NAT y
 `fw_update`/`pkg_add` fallan con "no address associated with name".
 
+### UID de la cuenta y NFS
+
+NFS compara el uid numerico. Si en el anfitrion la cuenta no es 1000
+(p. ej. 1001), los archivos del export quedan de otro dueno en la VM. El
+instalador de OpenBSD crea la cuenta inicial siempre con uid 1000 y no se
+modifica; la diferencia se resuelve despues de instalar, sin tocar el
+instalador:
+
+- En la VM, como root: `UIDCUENTA=1001 /inst-adJ.sh`. Ese valor ajusta uid
+  y gid de la cuenta con `usermod -u`/`groupmod -g` y reasigna el home.
+- O exportar con `-maproot`/`-mapall` coherente con la cuenta de la VM.
+
 La VM invitada monta `/var/www` con `rw,nosuid,soft,intr,tcp` y lo deja en
 `/etc/fstab`; si el export no es `/var/www/adJ-ia` deja un enlace para que
 las rutas de construcción (`/var/www/adJ-ia/adJ`) sigan funcionando. Si no
