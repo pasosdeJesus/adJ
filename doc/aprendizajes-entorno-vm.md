@@ -22,10 +22,10 @@ anfitrion OpenBSD (vmd)
 ```
 
 Cada VM toma su IP del DHCP interno de `vmd` (el gateway), no de una IP fija
-del anfitrión. Por eso varias VM conviven sin más: `prep-vm-ia-anfitrion` crea
-el switch (de 1 a 254) de la VM y un switch de anfitrión `switch0` con
-`vport0` en `100.64.1.2`, y `prep-vm-ia-invitado` prueba `100.64.1.2`, el
-gateway y `100.64.1.1` antes de montar el NFS.
+del anfitrión. Todas usan `local interface`, sin `switcher` en
+`/etc/vm.conf`: `vmd` genera la subred y el DHCP por cada VM, y así varias
+conviven sin más. `prep-vm-ia-invitado` prueba `100.64.1.2`, el gateway y
+`100.64.1.1` antes de montar el NFS.
 
 Si la red local no entrega IP, la VM cae en la oferta `inet 100.64.1.254/12`
 del `vm.conf`; con DHCP de la red manda el primer candado que se use.
@@ -76,15 +76,18 @@ El anfitrión exporta con:
 
 y habilita `portmap mountd nfsd`. También amplía `/etc/pf.conf` (con copia en
 `/etc/pf.conf.copia-prep-vm`) para permitir DHCP (67), web (80), `portmap`
-(111) y NFS (2049) desde `100.64.0.0/16` por `vport0`, y agrega la salida de
-las VM al exterior:
+(111) y NFS (2049) desde `100.64.0.0/16`, y agrega la salida de las VM al
+exterior. Como las VM usan `local interface` (tap), las reglas no se atan a
+una interfaz de switcher:
 
 ```sh
+set skip on tap
 # el anfitrion ya tiene net.inet.ip.forwarding=1
+pass in proto { tcp udp } from 100.64.0.0/10 to port { 67 80 111 2049 }
 match out on egress from 100.64.0.0/10 to any nat-to (egress)
-pass in on vport0 from 100.64.0.0/10 to any keep state
+pass in from 100.64.0.0/10 to any keep state
 # DNS, si las VM no heredan el resolv.conf del anfitrion
-pass in on vport0 proto { udp tcp } from 100.64.0.0/10 to any port domain rdr-to 8.8.8.8 port domain
+pass in proto { udp tcp } from 100.64.0.0/10 to any port domain rdr-to 8.8.8.8 port domain
 ```
 
 `nat-to (egress)` necesita que la interfaz de salida este en el grupo

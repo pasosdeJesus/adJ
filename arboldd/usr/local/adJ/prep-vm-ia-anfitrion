@@ -387,10 +387,10 @@ EOF
   rcctl -d restart nginx
 
   echo "Iniciando maquina virtual para autoinstalación, ante la pregunta eliga Autoinstall"
-  # -n "${VMD_ID}": el switch solo se define en /etc/vm.conf, aun no
-  # registrado; asi no choca con el switch de una VM existente.
-  cmd="vmctl -n ${VMD_ID} start -m 2G -B cdrom -r $ISO_PATH -d $VM_DISCO -L -c \"$VM_NOMBRE\""
-  echo $cmd
+  # Se arranca con "local interface", igual que las demas VM del anfitrion:
+  # vmd genera la subred y el DHCP, sin switcher en /etc/vm.conf.
+  cmd="vmctl start -m 2G -B cdrom -r $ISO_PATH -d $VM_DISCO -L -c $VM_NOMBRE"
+  echo "$cmd"
   eval $cmd
 
   echo "  + instalación completada"
@@ -426,25 +426,14 @@ vm "${VM_NOMBRE}" {
   inet ${OFERTA_DHCP}/12
 }
 FINVM
-  if ! grep -qE "^[[:space:]]*switcher[[:space:]]+\"switch0\"" /etc/vm.conf 2>/dev/null; then
-    cat >> /etc/vm.conf << FINSW
-switcher "switch0" {
-  add vport0
-  up
-  inet ${RED_IP_HOST}/${RED_MASCARA#255.255.}
-  mtu 1500
-  group local
-}
-FINSW
-  fi
   doas vmctl reload 2>/dev/null || rcctl restart vmd 2>/dev/null || true
-  echo "  + VM ${VM_NOMBRE} configurada en /etc/vm.conf (switch ${VMD_ID})"
+  echo "  + VM ${VM_NOMBRE} configurada en /etc/vm.conf (instancia ${VMD_ID})"
 else
   echo "  = VM ${VM_NOMBRE} ya configurada"
 fi
 
 # ---- Cortafuegos para las VM ----
-echo "[pf] Reglas para DHCP, web y NFS en vport0, y salida NAT de las VM..."
+echo "[pf] Reglas para DHCP, web y NFS de las VM, y su salida NAT..."
 # El NAT sale por el grupo "egress" (pf.conf(5)); si no existe, se declara
 salida=$(route -n get default 2>/dev/null | awk '/interface:/ {print $2; exit}')
 [ -z "$salida" ] && salida=${RED_IP_HOST}
@@ -458,16 +447,18 @@ if ! grep -q 'prep-vm-ia' /etc/pf.conf 2>/dev/null; then
   cp /etc/pf.conf /etc/pf.conf.copia-prep-vm
   cat >> /etc/pf.conf << FINPF
 
-# prep-vm-ia: servicios del anfitrion para las VM (DHCP, web, NFS)
-pass in on vport0 proto udp from ${NFS_RED}/${RED_MASCARA#255.255.} to port 67
-pass in on vport0 proto tcp from ${NFS_RED}/${RED_MASCARA#255.255.} to port 80
-pass in on vport0 proto { tcp udp } from ${NFS_RED}/${RED_MASCARA#255.255.} to port 111
-pass in on vport0 proto { tcp udp } from ${NFS_RED}/${RED_MASCARA#255.255.} to port 2049
+# prep-vm-ia: servicios del anfitrion para las VM (DHCP, web, NFS) y salida
+# Las VM usan "local interface" (tap), no vport0 de un switcher.
+set skip on tap
+pass in proto udp from ${NFS_RED}/10 to port 67
+pass in proto tcp from ${NFS_RED}/10 to port 80
+pass in proto { tcp udp } from ${NFS_RED}/10 to port 111
+pass in proto { tcp udp } from ${NFS_RED}/10 to port 2049
 # Salida de las VM: el anfitrion ya tiene forwarding activado
 match out on egress from ${NFS_RED}/10 to any nat-to (egress)
-pass in on vport0 from ${NFS_RED}/10 to any keep state
+pass in from ${NFS_RED}/10 to any keep state
 # DNS para las VM (opcional, si el resolv.conf del anfitrion no se hereda)
-pass in on vport0 proto { udp tcp } from ${NFS_RED}/10 to any port domain rdr-to 8.8.8.8 port domain
+pass in proto { udp tcp } from ${NFS_RED}/10 to any port domain rdr-to 8.8.8.8 port domain
 FINPF
   pfctl -f /etc/pf.conf 2>/dev/null || true
   echo "  + /etc/pf.conf ampliado (copia en /etc/pf.conf.copia-prep-vm)"
