@@ -36,12 +36,6 @@
 set -e
 export PATH="$PATH:/usr/local/bin:/usr/local/sbin:/usr/sbin:/sbin"
 
-# La IP del anfitrion en la red interna requiere IPv4 y la de la VM debe
-# caer en la misma /16; con varias VM se cambia la ultima cifra.
-case "${RED_IP_HOST}" in
-	*[!0-9.]*|"") echo "RED_IP_HOST invalida: ${RED_IP_HOST}"; exit 1 ;;
-esac
-
 # ---- Parsear argumentos ----
 AUTO=0
 ARG_NOMBRE=""
@@ -74,6 +68,12 @@ VM_MEMORIA="${ARG_MEMORIA:-${VM_MEMORIA:-12G}}"
 VM_TAMDISCO="${VM_TAMDISCO:-66G}"
 VM_DISCO="${ARG_DISCO:-${VM_DISCO:-/var/vmm/${VM_NOMBRE}.qcow2}}"
 RED_IP_HOST="${RED_IP_HOST:-100.64.1.2}"
+# La IP del anfitrion en la red interna requiere IPv4 y la de la VM debe
+# caer en la misma /16; con varias VM se cambia la ultima cifra.
+case "${RED_IP_HOST}" in
+	*[!0-9.]*|"") echo "RED_IP_HOST invalida: ${RED_IP_HOST}"; exit 1 ;;
+esac
+
 RED_IP_VM="${RED_IP_VM:-100.64.1.3}"
 RED_MASCARA="${RED_MASCARA:-255.255.0.0}"
 NFS_PATH="${NFS_PATH:-/var/www/adJ-ia}"
