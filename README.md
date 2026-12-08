@@ -1,6 +1,6 @@
 # adJ — Aprendiendo de Jesús
 
-[![Join the chat at https://gitter.im/pasosdeJesus/adJ](https://badges.gitter.im/pasosdeJesus/adJ.svg)](https://gitter.im/pasosdeJesus/adJ?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge)
+Canal de Telegram de adJ: [@AvalancheEnAdJ](https://web.telegram.org/k/#@AvalancheEnAdJ)
 
 **adJ** es una distribución de [OpenBSD](https://www.openbsd.org/) orientada a organizaciones de derechos humanos, instituciones educativas y todos aquellos que buscan un sistema operativo seguro, estable y éticamente fundamentado.
 
@@ -18,7 +18,8 @@
 
 **Novedades:**
 - [Anuncios de versiones](http://aprendiendo.pasosdejesus.org/)
-- [Lista de correo OpenBSD-Colombia](https://groups.google.com/forum/#!forum/openbsd-colombia)
+- [Canal de Telegram de adJ](https://web.telegram.org/k/#@AvalancheEnAdJ)
+- [Canal OpenBSD México](https://web.telegram.org/k/#@openbsd_mx)
 
 ---
 

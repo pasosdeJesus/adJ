@@ -1290,12 +1290,18 @@ if (test "$sn" = "s") then {
   cmd="ls $PKG_PATH > /tmp/actu2-l";
 } fi;
 echo $cmd; eval $cmd;
+#ls -l /tmp/actu2-l
+#wc -l /tmp/actu2-l
+#read
 cmd="grep -a \".tgz\" /tmp/actu2-l | sort "
 if (test "$autoMasPaquetesInv" = "s") then {
   cmd="$cmd -r ";
 } fi;
 cmd="$cmd > /tmp/actu2-g"
 echo $cmd; eval $cmd;
+#ls -l /tmp/actu2-g
+#wc -l /tmp/actu2-g
+#read
 cmd="sed -e \"s/.*[^_A-Za-z0-9.@+-]\([A-Za-z0-9.-][_A-Za-z0-9.@+-_]*.tgz\).*/\1 /g\" /tmp/actu2-g > /tmp/actu2-s"
 echo $cmd; eval $cmd;
 if (test "$excluye" != "") then {
@@ -1304,6 +1310,9 @@ if (test "$excluye" != "") then {
   cmd="cp /tmp/actu2-s $arcdis";
 } fi;
 echo $cmd; eval $cmd;
+#ls -l /tmp/actu2-s
+#wc -l /tmp/actu2-s
+#read
 
 if (test ! -s "$arcdis") then {
   echo "No pudo obtenerse lista (asegurese de terminar ruta con /)";
@@ -1349,8 +1358,11 @@ if (test ! -s "$arcdis") then {
   } fi;
 
   rm -f tmp/poract.txt
+  #echo "arcdis2=$arcdis2"
+  #read
   t=0;
   for i in `cat tmp/esperados.txt`; do 
+    echo $i
     cmd="grep \"^$i\" $arcdis2 | tail -n 1";
     p=`grep "^$i" $arcdis2 | tail -n 1`; 
     echo -n "($p)"

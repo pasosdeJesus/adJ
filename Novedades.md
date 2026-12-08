@@ -118,7 +118,12 @@ Novedades tomadas de <https://www.openbsd.org/80.html>
 * Nuevos scripts para preparar máquinas virtuales de desarrollo con IA
   (vmd + NFS + crush), en `/usr/local/adJ/`:
   * `prep-vm-ia-anfitrion` — crea la VM en el anfitrión, exporta
-    `/var/www/adJ-ia` por NFS y opcionalmente autoinstala adJ desde la ISO.
+    `/var/www/adJ-ia` por NFS, abre el cortafuegos para DHCP/web/portmap/NFS,
+    agrega la salida de las VM con `nat-to (egress)` y opcionalmente
+    autoinstala adJ desde la ISO. Asigna el número de switch libre, así que
+    convive con otras VM en `/etc/vm.conf`. El disco por omisión pasa a 66G
+    (/, 40G; swap, 6G; /build, 20G) y la partición se elige según el medio:
+    MBR con CD-ROM y GPT con USB, porque el CD no arranca en EFI.
   * `prep-vm-ia-invitado` — configura una VM adJ ya instalada (Go, Crush,
     montaje NFS, timecounter, ntpd); deja el catálogo de modelos limitado a
     `deepseek-v4-flash`, enlaza `/var/www/adJ-ia` con el export del

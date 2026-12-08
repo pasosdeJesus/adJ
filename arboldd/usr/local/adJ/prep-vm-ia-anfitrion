@@ -10,7 +10,10 @@
 #   VM_NOMBRE   - Nombre de la VM (defecto: adJ-ia)
 #   VM_DISCO    - Ruta del disco qcow2 (defecto: /var/vmm/${VM_NOMBRE}.qcow2)
 #   VM_MEMORIA  - RAM para la VM (defecto: 12G)
-#   VM_TAMDISCO - Tamaño del disco (defecto: 50G)
+#   VM_TAMDISCO - Tamaño del disco (defecto: 66G: / 40G, swap 6G, /build 20G)
+#   PARTICION - 'T' MBR o 'G' GPT (defecto: T cuando el medio es CD-ROM,
+#               pues el instalador de adJ por CD no arranca en EFI)
+#   MEDIO       - cdrom o usb (defecto: cdrom)
 #   RED_IP_HOST - IP del anfitrión en la red interna (defecto: 100.64.1.2)
 #   RED_IP_VM   - IP de la VM (defecto: 100.64.1.3)
 #   RED_MASCARA - Máscara de subred para NFS (defecto: 255.255.0.0)
@@ -19,12 +22,25 @@
 #   ISO_PATH    - Ruta de la ISO de adJ (defecto: ./AprendiendoDeJesus-*.iso)
 #   INSTALAR    - 's' para autoinstalar sin preguntar, 'n' para saltar
 #   CLAVE_ROOT  - Clave del usuario root en la VM (requerido si INSTALAR=s)
-#   VM_USUARIO  - Usuario inicial en la VM (defecto: vtamara)
+#   VM_USUARIO  - Usuario inicial y dueño de la VM (defecto: DOAS_USER)
+#   LLAVE_SSH   - Llave publica para root en la VM; si no se indica se
+#                 toma ${HOME_LLAVE:-$HOME}/.ssh/id_ed25519.pub de quien
+#                 ejecuta (sin llave la VM quedaria solo con consola)
 #   ZONA_HORARIA- Zona horaria (defecto: America/Bogota)
 #   DNS_SERVER  - Servidor DNS para la VM (defecto: 8.8.8.8)
+#   VMD_ID      - Identificador de VM en vmd (defecto: primer número libre)
+#   OFERTA_DHCP - Respaldo de DHCP por si la red local no entrega IP
+#                 (defecto: 100.64.1.254)
+#   ANFITRION_BASE - Subred de VMs (defecto: 100.64.1.)
 
 set -e
 export PATH="$PATH:/usr/local/bin:/usr/local/sbin:/usr/sbin:/sbin"
+
+# La IP del anfitrion en la red interna requiere IPv4 y la de la VM debe
+# caer en la misma /16; con varias VM se cambia la ultima cifra.
+case "${RED_IP_HOST}" in
+	*[!0-9.]*|"") echo "RED_IP_HOST invalida: ${RED_IP_HOST}"; exit 1 ;;
+esac
 
 # ---- Parsear argumentos ----
 AUTO=0
@@ -51,11 +67,11 @@ while [ $# -gt 0 ]; do
 done
 
 # ---- Valores por defecto (args > ambiente > built-in) ----
-# Detectar usuario real (doas expone DOAS_USER; sino logname; sino whoami)
-acus="${DOAS_USER:-$(logname 2>/dev/null || whoami)}"
+# En OpenBSD/adJ los usuarios empiezan en 1000
+acus="${DOAS_USER:-$(logname 2>/dev/null || echo vtamara)}"
 VM_NOMBRE="${ARG_NOMBRE:-${VM_NOMBRE:-adJ-ia}}"
 VM_MEMORIA="${ARG_MEMORIA:-${VM_MEMORIA:-12G}}"
-VM_TAMDISCO="${VM_TAMDISCO:-50G}"
+VM_TAMDISCO="${VM_TAMDISCO:-66G}"
 VM_DISCO="${ARG_DISCO:-${VM_DISCO:-/var/vmm/${VM_NOMBRE}.qcow2}}"
 RED_IP_HOST="${RED_IP_HOST:-100.64.1.2}"
 RED_IP_VM="${RED_IP_VM:-100.64.1.3}"
@@ -63,12 +79,65 @@ RED_MASCARA="${RED_MASCARA:-255.255.0.0}"
 NFS_PATH="${NFS_PATH:-/var/www/adJ-ia}"
 NFS_RED="${NFS_RED:-100.64.0.0}"
 owndir=$(stat -f '%Su' ".")
-VM_USUARIO="${VM_USUARIO:-$owndir}"
-VM_UID="${VM_UID:-$(id -u "$acus" 2>/dev/null || echo 1000)}"
+if [ "$owndir" = "root" ]; then
+  VM_USUARIO="${VM_USUARIO:-$acus}"
+else
+  VM_USUARIO="${VM_USUARIO:-$owndir}"
+fi
+VM_UID="${VM_UID:-$(id -u "$VM_USUARIO" 2>/dev/null || echo 1000)}"
 ZONA_HORARIA="${ZONA_HORARIA:-America/Bogota}"
 DNS_SERVER="${DNS_SERVER:-8.8.8.8}"
 ISO_PATH="${ISO_PATH:-}"
+MEDIO="${MEDIO:-cdrom}"
+# El CD de adJ arranca con cdboot (BIOS); solo el USB trae arranque EFI.
+case "$MEDIO" in
+	cdrom) PARTICION="${PARTICION:-T}" ;;
+	usb)   PARTICION="${PARTICION:-G}" ;;
+	*) echo "MEDIO invalido: $MEDIO (use cdrom o usb)"; exit 1 ;;
+esac
+case "$PARTICION" in
+	T|t) TIPO_DISCO="MBR" ;;
+	G|g) TIPO_DISCO="GPT" ;;
+	*) echo "PARTICION invalida: $PARTICION (use T o G)"; exit 1 ;;
+esac
+# GPT necesita 200M de particion EFI: por debajo de 30G no cabe la plantilla
+case "$VM_TAMDISCO" in
+	*T) echo "VM_TAMDISCO debe expresarse en G"; exit 1 ;;
+esac
+tamg=$(echo "$VM_TAMDISCO" | sed -e 's/[Gg]$//')
+case "$tamg" in
+	''|*[!0-9]*) echo "VM_TAMDISCO invalido: $VM_TAMDISCO"; exit 1 ;;
+esac
+if [ "$tamg" -lt 30 ]; then
+	echo "VM_TAMDISCO=${VM_TAMDISCO}: minimo 30G (la plantilla usa /40G, swap 6G y /build 20G)"
+	exit 1
+fi
+if [ "$MEDIO" = "usb" ] && [ "$tamg" -lt 47 ]; then
+	echo "Con USB y GPT la plantilla de 66G no cabe en ${VM_TAMDISCO}; use al menos 47G"
+	exit 1
+fi
 CLAVE_ROOT="${CLAVE_ROOT:-}"
+LLAVE_SSH="${LLAVE_SSH:-}"
+if [ -z "${LLAVE_SSH}" ]; then
+  USUARIO_HOME=$(getent passwd "${DOAS_USER:-$(id -un)}" | cut -d: -f6)
+  for k in "${USUARIO_HOME}/.ssh/id_ed25519.pub" "${USUARIO_HOME}/.ssh/id_rsa.pub"; do
+    if [ -f "$k" ]; then
+      LLAVE_SSH=$(cat "$k")
+      break
+    fi
+  done
+fi
+ANFITRION_BASE="${ANFITRION_BASE:-100.64.1.}"
+OFERTA_DHCP="${OFERTA_DHCP:-${ANFITRION_BASE}254}"
+# Identificador de VM en vmd: si no se indica, el primer número libre de
+# /etc/vm.conf. Necesario cuando el anfitrión ya aloja varias VMs.
+if [ -z "${VMD_ID}" ]; then
+  VMD_ID=1
+  while grep -qE '^[[:space:]]*vm[[:space:]]+"' /etc/vm.conf 2>/dev/null &&
+      grep -qE "^[[:space:]]*${VMD_ID}[[:space:]]*\\{" /etc/vm.conf 2>/dev/null; do
+    VMD_ID=$((VMD_ID + 1))
+  done
+fi
 
 w=$(whoami)
 if [ "$w" != "root" ]; then
@@ -121,11 +190,12 @@ mostrar_info() {
 echo "=== prep-vm-ia-anfitrion: VM ${VM_NOMBRE} ==="
 
 RESUMEN="VM:       ${VM_NOMBRE}
-Disco:    ${VM_DISCO}
+Disco:    ${VM_DISCO} (${VM_TAMDISCO})
 Memoria:  ${VM_MEMORIA}
 Usuario:  ${VM_USUARIO} (uid=${VM_UID})
 Zona hor: ${ZONA_HORARIA}
 NFS:      ${NFS_PATH}
+Medio:    ${MEDIO} ($TIPO_DISCO)
 
 ¿Continuar con esta configuración?"
 
@@ -237,10 +307,24 @@ if [ ! -f "$VM_DISCO" ]; then
   mkdir -p "$(dirname "$VM_DISCO")"
   vmctl -v create -s "$VM_TAMDISCO" "$VM_DISCO" 
   ls -l $VM_DISCO
-  eval $(stat -s $VM_DISCO)
-  tamvmdisco=$st_size
 
   echo "  + disco ${VM_DISCO} creado (${VM_TAMDISCO})"
+fi
+
+INSTALAR="${INSTALAR:-}"
+if [ -z "${INSTALAR}" ]; then
+  if [ "$AUTO" -eq 1 ]; then
+    INSTALAR=s
+  elif preguntar "Instalacion" "¿Autoinstalar adJ desde ${ISO_PATH}?"; then
+    INSTALAR=s
+  else
+    INSTALAR=n
+  fi
+fi
+
+if [ "$INSTALAR" = "s" ]; then
+  eval $(stat -s $VM_DISCO)
+  tamvmdisco=$st_size
 
   if [ -z "$CLAVE_ROOT" ]; then
     stty -echo
@@ -258,12 +342,13 @@ if [ ! -f "$VM_DISCO" ]; then
   cat > /var/www/htdocs/install.conf  <<EOF 
 Nombre de la maquina = $VM_NOMBRE
 Clave para root = $CLAVE_ROOT
+Llave ssh publica para la cuenta root = ${LLAVE_SSH:-nada}
 Cambiar consola a com0 = si
 Cual velocidad deberia com0 usar = 19200
 Crear cuenta de usuario = ${VM_USUARIO}
 clave para la cuenta = ${CLAVE_ROOT}
 Zona horaria = ${ZONA_HORARIA}
-Usar (T)odo el disco MBR, todo el disco (G)PT o (E)ditar = T
+Usar (T)odo el disco MBR, todo el disco (G)PT o (E)ditar = ${PARTICION}
 URL de la plantilla de autoparticionado para disklabel = http://${RED_IP_HOST}/template.disklabel
 Usar distribucion (A)utolocalizada, (E)ditarla, o (C)rear una distribucion = a
 Ruta a componentes = /
@@ -272,10 +357,20 @@ Continuar sin verificacion = si
 Set to = si
 EOF
 
+  # Si el instalador (sin editar) no trae preguntas de NFS, se responde
+  # "nada" y se monta desde prep-vm-ia-invitado.
+  cat >> /var/www/htdocs/install.conf <<EOF
+Servidor NFS = nada
+Ruta NFS = nada
+EOF
+
   echo "Creando /var/www/htdocs/template.disklabel"
+  # -T (disklabel(8)): punto de montaje, tamano y porcentaje del sobrante.
+  # 40G para / y 6G de swap, el resto (20G en el disco de 66G) para /build.
   cat > /var/www/htdocs/template.disklabel  <<EOF 
-/         38G-*         90%
-swap      6G-12G        10%
+/         40G  0%
+swap      6G   0%
+/build    *    100%
 EOF
 
   rc=0
@@ -292,7 +387,9 @@ EOF
   rcctl -d restart nginx
 
   echo "Iniciando maquina virtual para autoinstalación, ante la pregunta eliga Autoinstall"
-  cmd="vmctl start -m 2G -B cdrom -r $ISO_PATH -d $VM_DISCO -L -c \"$VM_NOMBRE\""
+  # -n "${VMD_ID}": el switch solo se define en /etc/vm.conf, aun no
+  # registrado; asi no choca con el switch de una VM existente.
+  cmd="vmctl -n ${VMD_ID} start -m 2G -B cdrom -r $ISO_PATH -d $VM_DISCO -L -c \"$VM_NOMBRE\""
   echo $cmd
   eval $cmd
 
@@ -306,10 +403,8 @@ EOF
     echo "No cambio el tamaño del disco virtual, no funcionó la instalación, elimine $VM_DISCO y vuelva a ejecutar"
     exit 1;
   } fi;
-
-
 else
-  echo "  = disco ${VM_DISCO} ya existe suponemos que ya se instaló"
+  echo "  = instalación omitida (INSTALAR=n)"
 fi
 
 vmctl show 2>/dev/null | grep -q "$VM_NOMBRE" || true
@@ -319,16 +414,66 @@ if ! grep -q "vm \"${VM_NOMBRE}\"" /etc/vm.conf 2>/dev/null; then
   cat >> /etc/vm.conf << FINVM
 # VM para Crush/DeepSeek - generada por prep-vm-ia-anfitrion
 vm "${VM_NOMBRE}" {
+  ${VMD_ID} {
+  }
   memory ${VM_MEMORIA}
   enable
   disk "${VM_DISCO}"
   local interface
+  owner ${VM_USUARIO}
+  # Respaldo si la red local no entrega IP; con DHCP de la red manda el
+  # primer candado usado (vm.conf(5): "-r" tras DHCP).
+  inet ${OFERTA_DHCP}/12
 }
 FINVM
-  rcctl restart vmd 2>/dev/null || true
-  echo "  + VM ${VM_NOMBRE} configurada en /etc/vm.conf"
+  if ! grep -qE "^[[:space:]]*switcher[[:space:]]+\"switch0\"" /etc/vm.conf 2>/dev/null; then
+    cat >> /etc/vm.conf << FINSW
+switcher "switch0" {
+  add vport0
+  up
+  inet ${RED_IP_HOST}/${RED_MASCARA#255.255.}
+  mtu 1500
+  group local
+}
+FINSW
+  fi
+  doas vmctl reload 2>/dev/null || rcctl restart vmd 2>/dev/null || true
+  echo "  + VM ${VM_NOMBRE} configurada en /etc/vm.conf (switch ${VMD_ID})"
 else
   echo "  = VM ${VM_NOMBRE} ya configurada"
+fi
+
+# ---- Cortafuegos para las VM ----
+echo "[pf] Reglas para DHCP, web y NFS en vport0, y salida NAT de las VM..."
+# El NAT sale por el grupo "egress" (pf.conf(5)); si no existe, se declara
+salida=$(route -n get default 2>/dev/null | awk '/interface:/ {print $2; exit}')
+[ -z "$salida" ] && salida=${RED_IP_HOST}
+grupo_egress=0
+ifconfig -g egress 2>/dev/null | grep -q . && grupo_egress=1
+if [ "$grupo_egress" = "0" ]; then
+  ifconfig "$salida" group egress
+  echo "  + $salida agregada al grupo egress"
+fi
+if ! grep -q 'prep-vm-ia' /etc/pf.conf 2>/dev/null; then
+  cp /etc/pf.conf /etc/pf.conf.copia-prep-vm
+  cat >> /etc/pf.conf << FINPF
+
+# prep-vm-ia: servicios del anfitrion para las VM (DHCP, web, NFS)
+pass in on vport0 proto udp from ${NFS_RED}/${RED_MASCARA#255.255.} to port 67
+pass in on vport0 proto tcp from ${NFS_RED}/${RED_MASCARA#255.255.} to port 80
+pass in on vport0 proto { tcp udp } from ${NFS_RED}/${RED_MASCARA#255.255.} to port 111
+pass in on vport0 proto { tcp udp } from ${NFS_RED}/${RED_MASCARA#255.255.} to port 2049
+# Salida de las VM: el anfitrion ya tiene forwarding activado
+match out on egress from ${NFS_RED}/10 to any nat-to (egress)
+pass in on vport0 from ${NFS_RED}/10 to any keep state
+# DNS para las VM (opcional, si el resolv.conf del anfitrion no se hereda)
+pass in on vport0 proto { udp tcp } from ${NFS_RED}/10 to any port domain rdr-to 8.8.8.8 port domain
+FINPF
+  pfctl -f /etc/pf.conf 2>/dev/null || true
+  echo "  + /etc/pf.conf ampliado (copia en /etc/pf.conf.copia-prep-vm)"
+  echo "    Salida NAT por el grupo egress (interfaz ${salida})"
+else
+  echo "  = /etc/pf.conf ya tiene reglas prep-vm-ia"
 fi
 
 # 2. inst-adJ.sh
@@ -392,5 +537,3 @@ echo "IP del anfitrión: ${RED_IP_HOST%/*}"
 echo "IP de la VM:      ${RED_IP_VM}"
 echo "Consola:          vmctl console ${VM_NOMBRE}"
 echo "Directorio NFS:   ${NFS_PATH}"
-
-# Faltó prepara cortafuegos para puertos tcp,dup 111, 2049,873,958,20480

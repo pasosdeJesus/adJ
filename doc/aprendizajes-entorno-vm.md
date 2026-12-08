@@ -21,6 +21,15 @@ anfitrion OpenBSD (vmd)
   └── NFS export: 100.64.0.0/16 → /var/www
 ```
 
+Cada VM toma su IP del DHCP interno de `vmd` (el gateway), no de una IP fija
+del anfitrión. Por eso varias VM conviven sin más: `prep-vm-ia-anfitrion` crea
+el switch (de 1 a 254) de la VM y un switch de anfitrión `switch0` con
+`vport0` en `100.64.1.2`, y `prep-vm-ia-invitado` prueba `100.64.1.2`, el
+gateway y `100.64.1.1` antes de montar el NFS.
+
+Si la red local no entrega IP, la VM cae en la oferta `inet 100.64.1.254/12`
+del `vm.conf`; con DHCP de la red manda el primer candado que se use.
+
 Valores por omisión de `prep-vm-ia-anfitrion`:
 
 | Variable | Valor por omisión |
@@ -29,18 +38,64 @@ Valores por omisión de `prep-vm-ia-anfitrion`:
 | `RED_IP_HOST` | `100.64.1.2` |
 | `RED_IP_VM` | `100.64.1.3` |
 | `RED_MASCARA` | `255.255.0.0` |
-| `NFS_PATH` | `/var/www` |
+| `NFS_PATH` | `/var/www/adJ-ia` |
 | `NFS_RED` | `100.64.0.0` |
+| `VMD_ID` | primer número de VM libre en `/etc/vm.conf` |
+| `OFERTA_DHCP` | `100.64.1.254` |
+| `VM_TAMDISCO` | `66G` |
+| `MEDIO` | `cdrom` |
+| `PARTICION` | `T` (MBR) con cdrom, `G` (GPT) con usb |
+
+### Disco y arranque
+
+La instalación por **CD-ROM** arranca con `cdboot` (BIOS), así que va en
+**MBR**; sólo el **USB** trae arranque EFI y permite GPT. El script fija
+`PARTICION` según `MEDIO` (se puede forzar) y escribe el `install.conf` con
+esa elección. En GPT el instalador exige una partición EFI montada en
+`/dev/efi`; si falta (particionado manual), falla con
+`installboot: open /dev/efi: Device not configured`.
+
+La plantilla de `disklabel` sobre el disco de 66G:
+
+```
+/         40G  0%
+swap      6G   0%
+/build    *    100%
+```
+
+Los campos son punto de montaje, tamaño y porcentaje del espacio libre
+restante (`disklabel(8)`, opción `-T`). Con menos de 30G el script aborta;
+con USB+GPT pide al menos 47G para que quepan las tres particiones más la
+EFI. `/build` es donde se monta el sistema de construcción en la VM.
 
 El anfitrión exporta con:
 
 ```sh
-/var/www -alldirs -network=100.64.0.0 -mask=255.255.0.0 -maproot=root
+/var/www/adJ-ia -alldirs -network=100.64.0.0 -mask=255.255.0.0 -maproot=root
 ```
 
-y habilita `portmap mountd nfsd`. La VM invitada monta `/var/www` con
-`rw,nosuid,soft,intr,tcp` y lo deja en `/etc/fstab`. Si no hay NFS,
-`prep-vm-ia-invitado` crea `/var/www` local (sin espacio compartido).
+y habilita `portmap mountd nfsd`. También amplía `/etc/pf.conf` (con copia en
+`/etc/pf.conf.copia-prep-vm`) para permitir DHCP (67), web (80), `portmap`
+(111) y NFS (2049) desde `100.64.0.0/16` por `vport0`, y agrega la salida de
+las VM al exterior:
+
+```sh
+# el anfitrion ya tiene net.inet.ip.forwarding=1
+match out on egress from 100.64.0.0/10 to any nat-to (egress)
+pass in on vport0 from 100.64.0.0/10 to any keep state
+# DNS, si las VM no heredan el resolv.conf del anfitrion
+pass in on vport0 proto { udp tcp } from 100.64.0.0/10 to any port domain rdr-to 8.8.8.8 port domain
+```
+
+`nat-to (egress)` necesita que la interfaz de salida este en el grupo
+`egress`; el script lo comprueba y, si falta, hace
+`ifconfig <interfaz> group egress`. Sin esas reglas las VM salen sin NAT y
+`fw_update`/`pkg_add` fallan con "no address associated with name".
+
+La VM invitada monta `/var/www` con `rw,nosuid,soft,intr,tcp` y lo deja en
+`/etc/fstab`; si el export no es `/var/www/adJ-ia` deja un enlace para que
+las rutas de construcción (`/var/www/adJ-ia/adJ`) sigan funcionando. Si no
+hay NFS, `prep-vm-ia-invitado` crea `/var/www` local (sin espacio compartido).
 
 ## 2. Verificar el entorno antes de compilar
 
