@@ -289,6 +289,36 @@ if (test "$rc" != "0") then {
 } fi;
 
 
+vmctl show 2>/dev/null | grep -q "$VM_NOMBRE" || true
+
+echo "[vmd] Configurando /etc/vm.conf..."
+# Cuenta solo una definicion activa (linea sin #): una VM comentada no la
+# conoce vmd y el arranque falla con "could not open disk image".
+conf_vm() {
+	grep -Eq "^[[:space:]]*vm[[:space:]]+"${VM_NOMBRE}"[[:space:]]*\{" /etc/vm.conf 2>/dev/null
+}
+if ! conf_vm; then
+  cat >> /etc/vm.conf << FINVM
+# VM para Crush/DeepSeek - generada por prep-vm-ia-anfitrion
+vm "${VM_NOMBRE}" {
+  ${VMD_ID} {
+  }
+  memory ${VM_MEMORIA}
+  enable
+  disk "${VM_DISCO}"
+  local interface
+  owner ${VM_USUARIO}
+  # Respaldo si la red local no entrega IP; con DHCP de la red manda el
+  # primer candado usado (vm.conf(5): "-r" tras DHCP).
+  inet ${OFERTA_DHCP}/12
+}
+FINVM
+  doas vmctl reload 2>/dev/null || rcctl restart vmd 2>/dev/null || true
+  echo "  + VM ${VM_NOMBRE} configurada en /etc/vm.conf (instancia ${VMD_ID})"
+else
+  echo "  = VM ${VM_NOMBRE} ya configurada (definicion activa)"
+fi
+
 # ---- Disco VM ----
 echo ""
 echo "[disco] ${VM_DISCO}..."
@@ -412,36 +442,6 @@ EOF
   } fi;
 else
   echo "  = instalación omitida (INSTALAR=n)"
-fi
-
-vmctl show 2>/dev/null | grep -q "$VM_NOMBRE" || true
-
-echo "[vmd] Configurando /etc/vm.conf..."
-# Cuenta solo una definicion activa (linea sin #): una VM comentada no la
-# conoce vmd y el arranque falla con "could not open disk image".
-conf_vm() {
-	grep -Eq "^[[:space:]]*vm[[:space:]]+"${VM_NOMBRE}"[[:space:]]*\{" /etc/vm.conf 2>/dev/null
-}
-if ! conf_vm; then
-  cat >> /etc/vm.conf << FINVM
-# VM para Crush/DeepSeek - generada por prep-vm-ia-anfitrion
-vm "${VM_NOMBRE}" {
-  ${VMD_ID} {
-  }
-  memory ${VM_MEMORIA}
-  enable
-  disk "${VM_DISCO}"
-  local interface
-  owner ${VM_USUARIO}
-  # Respaldo si la red local no entrega IP; con DHCP de la red manda el
-  # primer candado usado (vm.conf(5): "-r" tras DHCP).
-  inet ${OFERTA_DHCP}/12
-}
-FINVM
-  doas vmctl reload 2>/dev/null || rcctl restart vmd 2>/dev/null || true
-  echo "  + VM ${VM_NOMBRE} configurada en /etc/vm.conf (instancia ${VMD_ID})"
-else
-  echo "  = VM ${VM_NOMBRE} ya configurada (definicion activa)"
 fi
 
 # ---- Cortafuegos para las VM ----
