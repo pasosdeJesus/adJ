@@ -132,10 +132,15 @@ OFERTA_DHCP="${OFERTA_DHCP:-${ANFITRION_BASE}254}"
 # Identificador de VM en vmd: si no se indica, el primer número libre de
 # /etc/vm.conf. Necesario cuando el anfitrión ya aloja varias VMs.
 if [ -z "${VMD_ID}" ]; then
+  # Se cuentan solo los numeros de instancia activos ("2 {" dentro de un vm),
+  # no los comentados.
   VMD_ID=1
-  while grep -qE '^[[:space:]]*vm[[:space:]]+"' /etc/vm.conf 2>/dev/null &&
-      grep -qE "^[[:space:]]*${VMD_ID}[[:space:]]*\\{" /etc/vm.conf 2>/dev/null; do
-    VMD_ID=$((VMD_ID + 1))
+  usados=$(awk '/^[[:space:]]*#/ { next }
+                /^[[:space:]]*}[[:space:]]*$/ { next }
+                /^[[:space:]]*[0-9]+[[:space:]]*\{/ { print $1 }' \
+           /etc/vm.conf 2>/dev/null | sort -un)
+  for u in $usados; do
+    [ "$u" = "$VMD_ID" ] && VMD_ID=$((VMD_ID + 1))
   done
 fi
 
@@ -295,7 +300,12 @@ echo "[vmd] Configurando /etc/vm.conf..."
 # Cuenta solo una definicion activa (linea sin #): una VM comentada no la
 # conoce vmd y el arranque falla con "could not open disk image".
 conf_vm() {
-	grep -Eq "^[[:space:]]*vm[[:space:]]+"${VM_NOMBRE}"[[:space:]]*\{" /etc/vm.conf 2>/dev/null
+	awk -v n="$VM_NOMBRE" '
+		/^[[:space:]]*vm[[:space:]]+"/ { 
+			if (index($0, """ n """) > 0) dentro = 1
+		}
+		dentro && /^[[:space:]]*}/ { exit }
+		END { exit !dentro }' /etc/vm.conf 2>/dev/null
 }
 if ! conf_vm; then
   cat >> /etc/vm.conf << FINVM
