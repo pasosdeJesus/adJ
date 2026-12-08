@@ -417,7 +417,12 @@ fi
 vmctl show 2>/dev/null | grep -q "$VM_NOMBRE" || true
 
 echo "[vmd] Configurando /etc/vm.conf..."
-if ! grep -q "vm \"${VM_NOMBRE}\"" /etc/vm.conf 2>/dev/null; then
+# Cuenta solo una definicion activa (linea sin #): una VM comentada no la
+# conoce vmd y el arranque falla con "could not open disk image".
+conf_vm() {
+	grep -Eq "^[[:space:]]*vm[[:space:]]+"${VM_NOMBRE}"[[:space:]]*\{" /etc/vm.conf 2>/dev/null
+}
+if ! conf_vm; then
   cat >> /etc/vm.conf << FINVM
 # VM para Crush/DeepSeek - generada por prep-vm-ia-anfitrion
 vm "${VM_NOMBRE}" {
@@ -436,7 +441,7 @@ FINVM
   doas vmctl reload 2>/dev/null || rcctl restart vmd 2>/dev/null || true
   echo "  + VM ${VM_NOMBRE} configurada en /etc/vm.conf (instancia ${VMD_ID})"
 else
-  echo "  = VM ${VM_NOMBRE} ya configurada"
+  echo "  = VM ${VM_NOMBRE} ya configurada (definicion activa)"
 fi
 
 # ---- Cortafuegos para las VM ----
