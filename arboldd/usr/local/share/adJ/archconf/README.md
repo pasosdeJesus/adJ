@@ -39,17 +39,14 @@ que fueron la base para estos archivos de configuración.
 Requerimientos
 --------------
 
-* Usar `zsh` como interprete de ordenes 
-  * Si hace falta instala el paquete con `doas pkg_add zsh` (aunque desde
-    adJ 6.7 ya se instala por omisión).
-  * Si hace falta registra `zsh` como un intérprete de ordenes aceptable con:
+* Usar `zsh` como interprete de ordenes
+  * AdJ ya instala `zsh` y lo registra en `/etc/shells`. Si faltara,
+    instálalo con `doas pkg_add zsh` (hace falta estar en `wheel`).
+  * Establécelo como intérprete de órdenes de inicio de sesión con:
   ```
-      doas su root -c "echo /usr/local/bin/zsh >> /etc/shells" 
+      chsh -s /usr/local/bin/zsh
   ```
-  * Establecelo como tu interprete de ordenes de inicio de sesión con:
-  ```
-      chsh -s /usr/local/bin/zsh 
-  ```
+    `chsh` pide tu propia clave: no necesitas privilegios.
   * Tras esto sal y vuelve a ingresar a tu interprete de ordenes para
     empezar a usar `zsh` o mientras configuras ejecutalo desde otro
     interprete de ordenes con `zsh`.  En su primer arranque `zsh` 
@@ -80,6 +77,15 @@ Requerimientos
 
 Instalación
 -----------
+
+La forma rápida, que también deja fluxbox y `zsh` configurados, es ejecutar
+como tu propio usuario (sin `doas` ni estar en `wheel`):
+
+    /usr/local/adJ/reconf-cuenta.sh
+
+Si falta `rcm` o `zsh`, el script presenta el error y no toca tu cuenta
+(instalarlos requiere `doas pkg_add rcm zsh`). Los pasos manuales son los
+siguientes.
 
 Copia estos archivos de configuración en el directorio `archconf`
 de tu directorio personal

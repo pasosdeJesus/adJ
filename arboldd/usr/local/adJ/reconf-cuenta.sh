@@ -1,26 +1,45 @@
 #!/bin/sh
-# Configura fluxbox en cuenta del usuario $uadJ o del que ejecuta
-# Copia fondos de pantalla desde $ARCH/
+# Configura la cuenta del usuario $1, $uadJ o el que ejecuta:
+#   - fluxbox: .xsession, .fluxbox/{menu,startup,init}, .Xmodmap-usintl,
+#     .Xdefaults (copia ademas fondos de pantalla desde $ARCH/)
+#   - archconf: ~/archconf, ~/archconf-local y rcup
+#   - zsh: chsh a /usr/local/bin/zsh
+# Es idempotente. No da privilegios: en una cuenta sin wheel lo corre el
+# propio usuario y chsh le pide su clave.
+#
+# Uso: reconf-cuenta.sh [usuario]
+#
+# Dominio público de acuerdo a legislación colombiana.
+# http://www.pasosdeJesus.org/dominio_publico_colombia.html
 
+if (test "$1" != "") then {
+  uadJ=$1
+} fi;
 if (test "$uadJ" = "") then {
   uadJ=$USER
 } fi;
+if (test "$uadJ" = "root") then {
+	echo "Ejecute este script como el usuario que va a configurar, no como root."
+	echo "Como root use: su - cuenta -c /usr/local/adJ/reconf-cuenta.sh"
+	exit 1;
+} fi;
+CARPETA=/home/$uadJ;
 
-if (test ! -f /home/$uadJ/.xsession) then {
-  cat > /home/$uadJ/.xsession <<EOF
+if (test ! -f $CARPETA/.xsession) then {
+  cat > $CARPETA/.xsession <<EOF
     /usr/local/bin/startfluxbox
 EOF
-  chown $uadJ:$uadJ /home/$uadJ/.xsession > /dev/null 2>&1
+  chown $uadJ:$uadJ $CARPETA/.xsession > /dev/null 2>&1
 } fi;
 
-if (test -f /home/$uadJ/.fluxbox/menu) then {
-	rm -f /home/$uadJ/.fluxbox/menu
-	rm -f /home/$uadJ/.fluxbox/startup
-	rm -f /home/$uadJ/.fluxbox/init
+if (test -f $CARPETA/.fluxbox/menu) then {
+	rm -f $CARPETA/.fluxbox/menu
+	rm -f $CARPETA/.fluxbox/startup
+	rm -f $CARPETA/.fluxbox/init
 } fi;
 
-if (test ! -f /home/$uadJ/.Xmodmap-usintl) then {
-  cat > /home/$uadJ/.Xmodmap-usintl <<EOF
+if (test ! -f $CARPETA/.Xmodmap-usintl) then {
+  cat > $CARPETA/.Xmodmap-usintl <<EOF
 keycode 64=Alt_L Multi_key
 keycode 48=dead_acute dead_diaeresis
 keycode 49=dead_grave dead_tilde 
@@ -29,8 +48,8 @@ EOF
 
 
 
-mkdir -p /home/$uadJ/.fluxbox
-cat > /home/$uadJ/.fluxbox/menu <<EOF
+mkdir -p $CARPETA/.fluxbox
+cat > $CARPETA/.fluxbox/menu <<EOF
 
 [begin] (Fluxbox)
 	[exec] (xfe - Archivos) {PATH=\$PATH:/usr/sbin:/usr/local/sbin:/sbin /usr/local/bin/xfe}
@@ -132,23 +151,23 @@ cat > /home/$uadJ/.fluxbox/menu <<EOF
 [end]
 EOF
 
-if (test ! -f /home/$uadJ/.fluxbox/startup) then {
-	mkdir -p /home/$uadJ/.fluxbox/backgrounds/
+if (test ! -f $CARPETA/.fluxbox/startup) then {
+	mkdir -p $CARPETA/.fluxbox/backgrounds/
   if (test "$ARCH" != "" -a -d "$ARCH") then {
 	  imfondo=`ls -lat $ARCH/medios/*.jpg | head -n 1 | sed -e "s/.*medios\///g"`
 	  echo "Imagen de fondo: $imfondo" 
-	  cp $ARCH/medios/*.jpg /home/$uadJ/.fluxbox/backgrounds/
-	  cp $ARCH/medios/$imfondo /home/$uadJ/.fluxbox/backgrounds/fondo.jpg
+	  cp $ARCH/medios/*.jpg $CARPETA/.fluxbox/backgrounds/
+	  cp $ARCH/medios/$imfondo $CARPETA/.fluxbox/backgrounds/fondo.jpg
   } fi;
-	cat > /home/$uadJ/.fluxbox/startup <<EOF
+	cat > $CARPETA/.fluxbox/startup <<EOF
 #fbsetroot -to blue -solid lightblue
 export LANG=es_CO.UTF-8
 if (test -x /usr/local/bin/fluxter) then {
 	/usr/local/bin/fluxter &
 } fi;
 im=fondo.jpg
-if (test -x /usr/local/bin/fbsetbg -a -x /usr/local/bin/display -a -f /home/$uadJ/.fluxbox/backgrounds/\$im) then {
-	display -backdrop -window root /home/$uadJ/.fluxbox/backgrounds/\$im
+if (test -x /usr/local/bin/fbsetbg -a -x /usr/local/bin/display -a -f $CARPETA/.fluxbox/backgrounds/\$im) then {
+	display -backdrop -window root $CARPETA/.fluxbox/backgrounds/\$im
 } fi;
 if (test -x /usr/local/bin/pidgin) then {
 	LANG=es_CO.UTF-8 /usr/local/bin/pidgin &
@@ -158,7 +177,7 @@ xterm -geometry 160x48 -e /usr/bin/tmux -l &
 # fbsetbg -C /usr/local/share/fluxbox/splash.jpg
 # xset -b
 # xset r rate 195 35
-# xset +fp /home/$uadJ/.font
+# xset +fp $CARPETA/.font
 # xsetroot -cursor_name right_ptr
 # xmodmap ~/.Xmodmap
 # unclutter -idle 2 &
@@ -171,15 +190,15 @@ if (test -x /usr/X11R6/bin/xcompmgr) then {
 
 exec /usr/local/bin/fluxbox -log ~/.fluxbox/log
 EOF
-  grep -v "display -backdrop -window .*\$im"  /home/$uadJ/.fluxbox/apps > /tmp/apps 2>/dev/null
-  cat /tmp/apps - > /home/$uadJ/.fluxbox/apps <<EOF
-	[startup] {display -backdrop -window root /home/$uadJ/.fluxbox/backgrounds/fondo.jpg}
+  grep -v "display -backdrop -window .*\$im"  $CARPETA/.fluxbox/apps > /tmp/apps 2>/dev/null
+  cat /tmp/apps - > $CARPETA/.fluxbox/apps <<EOF
+	[startup] {display -backdrop -window root $CARPETA/.fluxbox/backgrounds/fondo.jpg}
 EOF
 } fi;
 
-if (test ! -f /home/$uadJ/.fluxbox/init) then {
-	mkdir -p /home/$uadJ/.fluxbox/
-	cat > /home/$uadJ/.fluxbox/init <<EOF
+if (test ! -f $CARPETA/.fluxbox/init) then {
+	mkdir -p $CARPETA/.fluxbox/
+	cat > $CARPETA/.fluxbox/init <<EOF
 session.screen0.overlay.lineWidth:	1
 session.screen0.overlay.lineStyle:	LineSolid
 session.screen0.overlay.joinStyle:	JoinMiter
@@ -278,10 +297,10 @@ EOF
 } fi;
 
 
-chown -R $uadJ:$uadJ /home/$uadJ/.fluxbox/
+chown -R $uadJ:$uadJ $CARPETA/.fluxbox/
 
-if (test ! -f /home/$uadJ/.Xdefaults) then {
-		cat > /home/$uadJ/.Xdefaults <<EOF
+if (test ! -f $CARPETA/.Xdefaults) then {
+		cat > $CARPETA/.Xdefaults <<EOF
 // Con base en http://dentarg.starkast.net/files/configs/dot.zshrc
 
 XTerm*color0:                   #000000
@@ -313,7 +332,68 @@ XTerm*eightBitInput:            false
 XTerm*metaSendsEscape:          false
 XTerm*oldXtermFKeys:            true
 EOF
-		chown -R $uadJ:$uadJ /home/$uadJ/.Xdefaults
+		chown -R $uadJ:$uadJ $CARPETA/.Xdefaults
 } fi;
 
+# ---- archconf y zsh ----
+# Si falta el paquete no se intenta instalar: se avisa y no se toca la cuenta.
+ARCCONF=/usr/local/share/adJ/archconf;
+falta="";
+if (test ! -x /usr/local/bin/rcup) then {
+	falta="$falta rcm";
+} fi;
+if (test ! -x /usr/local/bin/zsh) then {
+	falta="$falta zsh";
+} fi;
+if (test ! -d $ARCCONF) then {
+	echo "No existe $ARCCONF (debe venir en siteNN.tgz de adJ).";
+	exit 1;
+} fi;
+if (test "$falta" != "") then {
+	echo "Faltan paquetes:$falta";
+	echo "Como root instálelos con: doas pkg_add$falta";
+	exit 1;
+} fi;
 
+# archconf: solo la primera vez (rcup es idempotente, pero no re-copiamos
+# para no pisar cambios del usuario que no esten en archconf-local)
+if (test ! -d $CARPETA/archconf) then {
+	cp -R $ARCCONF $CARPETA/archconf
+	chown -R $uadJ:$uadJ $CARPETA/archconf
+	echo "  + $CARPETA/archconf creado";
+} else {
+	echo "  = $CARPETA/archconf ya existe";
+} fi;
+if (test ! -d $CARPETA/archconf-local) then {
+	mkdir -p $CARPETA/archconf-local
+	chown $uadJ:$uadJ $CARPETA/archconf-local
+	echo "  + $CARPETA/archconf-local creado";
+} fi;
+if (test ! -f $CARPETA/.rcrc) then {
+	echo "  + instalando archivos de configuración con rcup";
+	(cd $CARPETA && env RCRC=$CARPETA/archconf/rcrc rcup) || {
+		echo "Falla en rcup";
+		exit 1;
+	}
+} else {
+	echo "  = archconf ya instalado (.rcrc existe); ejecute rcup si quiere actualizar";
+} fi;
+
+# zsh como intérprete de órdenes (sin preguntar)
+actual=$(grep "^$uadJ:" /etc/passwd | cut -d: -f7);
+if (test "${PRUEBA_SHELL:-}" != "") then {
+	actual=$PRUEBA_SHELL;
+} fi;
+# PRUEBA_SHELL solo sirve para probar el script con un HOME temporal
+if (test "$actual" != "/usr/local/bin/zsh") then {
+	echo "  + cambiando intérprete de órdenes a zsh";
+	chsh -s /usr/local/bin/zsh $uadJ || {
+		echo "Falla al cambiar el intérprete; registre /usr/local/bin/zsh en /etc/shells";
+		exit 1;
+	}
+	echo "    Cierre y vuelva a abrir la sesión para usar zsh";
+} else {
+	echo "  = intérprete de órdenes ya es zsh";
+} fi;
+
+echo "Cuenta $uadJ configurada (fluxbox, archconf y zsh).";

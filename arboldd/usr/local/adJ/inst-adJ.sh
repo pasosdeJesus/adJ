@@ -1627,7 +1627,12 @@ EOF
 # Por cambiar mas en paquetes
 ln -sf /usr/local/bin/gnome-keyring-daemon /usr/local/bin/gnome-keyring-servicio
 
-ARCH=$ARCH uadJ=$uadJ /usr/local/adJ/reconf-fluxbox.sh
+# zsh debe estar en /etc/shells para que chsh lo acepte; es acción de sistema
+if ! grep -q '^/usr/local/bin/zsh$' /etc/shells 2>/dev/null; then {
+	echo /usr/local/bin/zsh >> /etc/shells
+} fi;
+# Configura la cuenta (fluxbox, archconf y zsh) como el propio usuario
+su - "$uadJ" -c "ARCH=$ARCH uadJ=$uadJ /usr/local/adJ/reconf-cuenta.sh"
 
 if (test ! -d /home/$uadJ/Documentos) then {
 	mkdir -p /home/$uadJ/Documentos
