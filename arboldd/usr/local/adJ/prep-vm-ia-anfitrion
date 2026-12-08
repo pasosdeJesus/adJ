@@ -299,10 +299,7 @@ echo "[vmd] Configurando /etc/vm.conf..."
 # Cuenta solo una definicion activa (linea sin #): una VM comentada no la
 # conoce vmd y el arranque falla con "could not open disk image".
 conf_vm() {
-	# -E: el nombre va en la misma linea y sin # delante, asi no cuenta una
-	# definicion comentada ni confunde "biblia" con "biblia2".
-	grep -E -q "^[[:space:]]*vm[[:space:]]*"$VM_NOMBRE"[[:space:]]*\{" \
-		/etc/vm.conf 2>/dev/null
+	grep -q '^[ 	]*vm[ 	][ 	]*"'"${VM_NOMBRE}"'"' /etc/vm.conf 2>/dev/null
 }
 if ! conf_vm; then
   cat >> /etc/vm.conf << FINVM
