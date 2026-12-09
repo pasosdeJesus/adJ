@@ -270,7 +270,8 @@ if [ -z "$ISO_PATH" ]; then
     ../AprendiendoDeJesus-*-amd64.iso \
     /releasedir/AprendiendoDeJesus-*-amd64.iso; do
     if [ -f "$p" ]; then
-      ISO_PATH="$p"
+      # vmd necesita ruta absoluta para la opcion cdrom
+      ISO_PATH=$(cd "$(dirname "$p")" && pwd)/$(basename "$p")
       break
     fi
   done
@@ -301,6 +302,12 @@ echo "[vmd] Configurando /etc/vm.conf..."
 conf_vm() {
 	grep -q '^[ 	]*vm[ 	][ 	]*"'"${VM_NOMBRE}"'"' /etc/vm.conf 2>/dev/null
 }
+# Con medio CD-ROM la VM necesita la ISO declarada (cdrom) para que
+# inst-adJ.sh encuentre /dev/cd0a; con USB no se declara.
+linea_cdrom=""
+if [ "$MEDIO" = "cdrom" ]; then
+  linea_cdrom="  cdrom \"${ISO_PATH}\" "
+fi
 if ! conf_vm; then
   # vmd deduce el formato del nombre, pero se declara qcow2 explicito para
   # que no dependa de la extension (vm.conf(5): disk path [format qcow2|raw]).
@@ -312,12 +319,36 @@ vm "${VM_NOMBRE}" {
   local interface
   owner ${VM_USUARIO}
   disk "${VM_DISCO}" format qcow2
+${linea_cdrom}
 }
 FINVM
   doas vmctl reload 2>/dev/null || rcctl restart vmd 2>/dev/null || true
   echo "  + VM ${VM_NOMBRE} configurada en /etc/vm.conf"
 else
   echo "  = VM ${VM_NOMBRE} ya configurada (definicion activa)"
+  # La entrada pudo existir sin cdrom (p. ej. copiada de una instalacion
+  # manual): con medio CD-ROM hay que agregarlo dentro del bloque.
+  if [ "$MEDIO" = "cdrom" ] && [ -n "$linea_cdrom" ]; then
+    if ! awk -v n="$VM_NOMBRE" '
+        $0 ~ "^[[:space:]]*vm[[:space:]]*"" n """ { dentro = 1 }
+        dentro && /^[[:space:]]*}/ { exit }
+        dentro && /cdrom/ { hay = 1; exit }
+        END { exit !hay }' /etc/vm.conf 2>/dev/null; then
+      linea=$(grep -n '^[[:space:]]*vm[[:space:]]*"'"$VM_NOMBRE"'"' /etc/vm.conf | head -n 1 | cut -d: -f1)
+      if [ -n "$linea" ]; then
+        awk -v n="$linea" -v l="$linea_cdrom" '
+          { print }
+          NR == n { print l }' /etc/vm.conf > /etc/vm.conf.nuevo &&
+          cp /etc/vm.conf /etc/vm.conf.copia-prep-cdrom &&
+          mv /etc/vm.conf.nuevo /etc/vm.conf &&
+          chmod 644 /etc/vm.conf
+        doas vmctl reload 2>/dev/null || rcctl restart vmd 2>/dev/null || true
+        echo "  + cdrom agregado a la VM ${VM_NOMBRE} en /etc/vm.conf"
+      fi
+    else
+      echo "  = VM ${VM_NOMBRE} ya tiene cdrom en /etc/vm.conf"
+    fi
+  fi
 fi
 
 # ---- Disco VM ----
@@ -425,13 +456,15 @@ EOF
   rcctl -d restart nginx
 
   echo "Iniciando maquina virtual para autoinstalación, ante la pregunta eliga Autoinstall"
-  # Se arranca con "local interface", igual que las demas VM del anfitrion:
-  # vmd genera la subred y el DHCP, sin switcher en /etc/vm.conf.
-  cmd="vmctl start -m 2G -B cdrom -r $ISO_PATH -d $VM_DISCO -L -c $VM_NOMBRE"
+  # La VM ya está declarada en /etc/vm.conf con su disco y la opcion cdrom,
+  # así que se arranca SIN parametros: los flags sustituyen el bloque y vmd
+  # numera los tap por orden de arranque, lo que descuadra las IP
+  # 100.64.N.x del DHCP interno.
+  cmd="vmctl start -c $VM_NOMBRE"
   echo "$cmd"
   eval $cmd
 
-  echo "  + instalación completada"
+  echo "  + instalación terminada; el disco debe haber crecido"
 
   ls -l $VM_DISCO
   eval $(stat -s $VM_DISCO)
@@ -541,3 +574,8 @@ echo "IP del anfitrión: ${RED_IP_HOST%/*}"
 echo "IP de la VM:      ${RED_IP_VM}"
 echo "Consola:          vmctl console ${VM_NOMBRE}"
 echo "Directorio NFS:   ${NFS_PATH}"
+if [ "$INSTALAR" != "s" ] && [ "$MEDIO" != "cdrom" ]; then
+  echo ""
+  echo "Ojo: sin autoinstalacion y con medio distinto de CD-ROM, /dev/cd0a no"
+  echo "existira en la VM; instale desde la ISO con vmctl start -r o con ARCH=."
+fi

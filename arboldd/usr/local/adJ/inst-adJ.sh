@@ -250,12 +250,43 @@ user mod -g $uadJ $uadJ
 # Conservar el uid del anfitrion cuando se pide con UIDCUENTA (NFS sin
 # maproot compara uid numerico). Ej: UIDCUENTA=1001 /inst-adJ.sh
 if [ "$UIDCUENTA" != "" ] ; then
+	# usermod -u cambia uid pero no el gid del passwd; se revisa y se ajusta
+	# cada uno por separado (el gid propio del usuario debe coincidir tambien)
+	cambio_uid=0
 	uidact=$(userinfo $uadJ | grep "^uid" | sed -e "s/.*uid: //")
+	gidact=$(userinfo $uadJ | grep "^gid" | sed -e "s/.*gid: //")
+	gidgrp=$(grep "^$uadJ:" /etc/group | cut -d: -f3)
 	if [ "$uidact" != "$UIDCUENTA" ] ; then
 		echo "* Cambiando uid de $uadJ a $UIDCUENTA" >> /var/www/tmp/inst-adJ.bitacora;
 		usermod -u $UIDCUENTA $uadJ >> /var/www/tmp/inst-adJ.bitacora 2>&1
+		cambio_uid=1
+	fi
+	if [ "$gidgrp" != "$UIDCUENTA" ] ; then
+		echo "* Cambiando gid de $uadJ a $UIDCUENTA" >> /var/www/tmp/inst-adJ.bitacora;
 		groupmod -g $UIDCUENTA $uadJ >> /var/www/tmp/inst-adJ.bitacora 2>&1
-		chown -R $uadJ:$uadJ /home/$uadJ 2> /dev/null
+	fi
+	if [ "$gidact" != "$UIDCUENTA" ] ; then
+		echo "* Ajustando gid de $uadJ en passwd a $UIDCUENTA" >> /var/www/tmp/inst-adJ.bitacora;
+		sed -i -e "s/^\($uadJ:[^:]*:[0-9]*\):[0-9]*:/\1:$UIDCUENTA:/" /etc/master.passwd
+		pwd_mkdb -p /etc/master.passwd >> /var/www/tmp/inst-adJ.bitacora 2>&1
+	fi
+	chown -R $uadJ:$uadJ /home/$uadJ 2> /dev/null
+	if [ "$cambio_uid" = "1" ] ; then
+		clear
+		echo ""
+		echo "Se cambió el uid/gid de $uadJ a $UIDCUENTA (para conservar el del anfitrión)."
+		echo "La sesión abierta conserva el uid/gid anteriores, así que hay que"
+		echo "reiniciarla antes de seguir:"
+		echo ""
+		echo "  1. Detenga este script (Control-C)."
+		echo "  2. Salga de la sesión (exit) y vuelva a entrar como $uadJ."
+		echo "  3. Verifique con:  id"
+		echo "     Debe mostrar uid=$UIDCUENTA y gid=$UIDCUENTA."
+		echo "  4. Vuelva a ejecutar:  /inst-adJ.sh"
+		echo ""
+		echo "Presione [ENTER] para detener el script ahora."
+		read
+		exit 1
 	fi
 fi
 user mod -G users $uadJ
@@ -307,10 +338,26 @@ echo '\nPonga el CD de adJ en la unidad de CD-ROM. \n\nSi prefiere especificar u
 read
 clear;
 
+# En vmd el CD se configura con la opcion "cdrom" de /etc/vm.conf (o con
+# vmctl start -r); si no está, /dev/cd0a no existe y mount falla con
+# "Device not configured".
+if (test ! -c /dev/cd0a) then {
+	echo "No hay unidad de CD-ROM (/dev/cd0a). Si esta en una maquina virtual"
+	echo "agregue dentro del bloque vm de /etc/vm.conf la linea:"
+	echo '    cdrom "/ruta/AprendiendoDeJesus-...-amd64.iso"'
+	echo "o arranque la VM con: vmctl start -r /ruta/al.iso ..."
+	echo "Tambien puede usar una copia de los archivos del CD, por ejemplo:"
+	echo "    export ARCH=/var/www/AprendiendoDeJesus-...-amd64/"
+	exit 1;
+} fi;
 export ARCH=/mnt/cdrom;
 mount | grep "cdrom" > /dev/null 2>&1
 if (test "$?" != "0") then {
-	mount /mnt/cdrom
+	if ! mount /mnt/cdrom ; then {
+		echo "No pudo montarse el CD en /mnt/cdrom. Verifique que la ISO"
+		echo "esté puesta y que /etc/fstab tenga /dev/cd0a."
+		exit 1;
+	} fi;
 } else {
 	echo "   Saltando..."| tee -a /var/www/tmp/inst-adJ.bitacora;
 } fi;
