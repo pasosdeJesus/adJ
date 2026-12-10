@@ -38,7 +38,7 @@ Valores por omisión de `prep-vm-ia-anfitrion`:
 | `RED_IP_HOST` | `100.64.1.2` |
 | `RED_IP_VM` | `100.64.1.3` |
 | `RED_MASCARA` | `255.255.0.0` |
-| `NFS_PATH` | `/var/www/adJ-ia` |
+| `NFS_PATH` | `/var/www` |
 | `NFS_RED` | `100.64.0.0` |
 | `VMD_ID` | primer número de VM libre en `/etc/vm.conf` |
 | `OFERTA_DHCP` | `100.64.1.254` |
@@ -71,7 +71,7 @@ EFI. `/build` es donde se monta el sistema de construcción en la VM.
 El anfitrión exporta con:
 
 ```sh
-/var/www/adJ-ia -alldirs -network=100.64.0.0 -mask=255.255.0.0 -maproot=root
+/var/www -alldirs -network=100.64.0.0 -mask=255.255.0.0 -maproot=root
 ```
 
 y habilita `portmap mountd nfsd`. También amplía `/etc/pf.conf` (con copia en

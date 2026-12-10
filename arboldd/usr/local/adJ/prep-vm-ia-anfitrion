@@ -20,7 +20,8 @@
 #   RED_IP_VM   - IP de la VM (defecto: 100.64.1.3)
 #   RED_MASCARA - Máscara de subred para NFS (defecto: 255.255.0.0)
 #   NFS_PATH    - Directorio a exportar via NFS donde residen los
-#                 repositorios de desarrollo (defecto: /var/www/adJ-ia)
+#                 repositorios de desarrollo (defecto: /var/www; el invitado
+#                 deja /var/www/adJ-ia como enlace a $NFS_PATH/adJ-ia)
 #   ISO_PATH    - Ruta de la ISO de adJ (defecto: ./AprendiendoDeJesus-*.iso)
 #   INSTALAR    - 's' para autoinstalar sin preguntar, 'n' para saltar
 #   CLAVE_ROOT  - Clave del usuario root en la VM (requerido si INSTALAR=s)
@@ -84,7 +85,7 @@ esac
 
 RED_IP_VM="${RED_IP_VM:-100.64.1.3}"
 RED_MASCARA="${RED_MASCARA:-255.255.0.0}"
-NFS_PATH="${NFS_PATH:-/var/www/adJ-ia}"
+NFS_PATH="${NFS_PATH:-/var/www}"
 NFS_RED="${NFS_RED:-100.64.0.0}"
 owndir=$(stat -f '%Su' ".")
 if [ "$owndir" = "root" ]; then
