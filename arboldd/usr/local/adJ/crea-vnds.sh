@@ -79,7 +79,7 @@ if (test "$im" = "") then {
   exit 1;
 } fi;
 cat > $ar << EOF
-#!/bin/sh
+#!/bin/ksh
 
 servicio="/sbin/mount"
 

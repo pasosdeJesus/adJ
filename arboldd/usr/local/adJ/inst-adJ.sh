@@ -1692,6 +1692,16 @@ if ! grep -q '^/usr/local/bin/zsh$' /etc/shells 2>/dev/null; then {
 # Configura la cuenta (fluxbox, archconf y zsh) como el propio usuario
 su - "$uadJ" -c "ARCH=$ARCH uadJ=$uadJ /usr/local/adJ/reconf-cuenta.sh"
 
+# Los rc.d deben usar $servicio y no $daemon: la conversion de /etc/rc.d la
+# hace servicio-etc.sh al construir (arboldd/usr/local/adJ/servicio-etc.sh).
+# Aquí sólo se avisa si quedó alguna mezcla de un parche anterior.
+if grep -Fq '$daemon-' /etc/rc.d/unbound 2>/dev/null &&
+   ! grep -q '^daemon=' /etc/rc.d/unbound 2>/dev/null; then {
+	echo "! /etc/rc.d/unbound usa \$daemon sin declararlo; ejecute:"
+	echo "  doas sed -i '' -e 's/\$daemon-/\$servicio-/g' /etc/rc.d/unbound"
+} fi;
+
+
 if (test ! -d /home/$uadJ/Documentos) then {
 	mkdir -p /home/$uadJ/Documentos
 	chown $uadJ:$uadJ /home/$uadJ/Documentos 

@@ -734,3 +734,55 @@ doas grep '#define OpenBSD8_0' /usr/src/sys/sys/param.h
 **Síntoma del error**: `rsync: [receiver] mkstemp "/usr/src/sys/.../.archivo.XXXX" failed: Permission denied (13)`
 durante la etapa de CVS de `distribucion.sh`, o `cvs update: No CVSROOT
 specified!` si el `CVS/Root` apunta a un repositorio local inexistente.
+
+## 35. `rc.d` de adJ: variables `servicio`, no `daemon`
+
+**Patrón**: en adJ los servicios se llaman "servicio" y sus `rc.d` propios
+usan `servicio`/`servicio_flags`. `/etc/rc.d/rc.subr` de adJ acepta ambas
+familias (convierte `daemon` → `servicio`), así que lo que escriba adJ debe
+usar `servicio`. Sin embargo, los `rc.d` que vienen de OpenBSD 8.0 usan
+`daemon`/`daemon_flags`, y algunos scripts parcheados quedan **mezclados**:
+declaran `servicio=` pero expanden `$daemon-checkconf` (o al revés).
+
+**Síntoma**: `rcctl check unbound` responde `unbound(failed)` y el arranque
+imprime, por ejemplo, `/etc/rc.d/unbound: -checkconf: not found`, porque
+`$daemon` está vacío y el comando queda como `-checkconf`. `rcctl log` no
+explica nada. `ksh -x /etc/rc.d/<s> check` muestra la expansión.
+
+**Dónde se hace la conversión**: en la construcción, no en `inst-adJ.sh`.
+`distribucion.sh` ejecuta `arboldd/usr/local/adJ/servicio-etc.sh` sobre
+`/etc` y `/usr/src/etc`; su sección "Archivos de etc/rc.d" cambia ahí
+`daemon=`/`daemon_flags=` por `servicio=`/`servicio_flags=` **y el uso**
+`$daemon` → `$servicio` (además de `{daemon}` y `$service*`). Las plantillas
+que escribe adJ (`inst-adJ.sh` para `rc.d/montaje`, `crea-vnds.sh`) ya usan
+`servicio` desde el principio (`#!/bin/ksh`).
+
+**Resolución**:
+
+- Plantillas propias: `servicio="/sbin/mount"`, nunca `daemon=`.
+- Un `rc.d` que ya está en la máquina con la mezcla (`servicio=` declarado y
+  `$daemon-*` en el cuerpo) se corrige en el momento con
+  `sed -i '' -e 's/$daemon-/$servicio-/g'`; `inst-adJ.sh` sólo avisa con el
+  comando exacto, no parchea a ciegas.
+- Scripts con la mezcla: en adJ se prefiere cambiar `$daemon-*` por
+  `$servicio-*` (no agregar `daemon=`). En `unbound`:
+  `sed -i '' -e 's/$daemon-/$servicio-/g' /etc/rc.d/unbound`, que deja
+  `$servicio-checkconf` y `$servicio-anchor` junto a la declaración
+  `servicio=` que ya tenía.
+- `sed` de BSD concatena con la línea siguiente si el texto de `a` no lleva
+  una línea vacía: usar `-e '/patron/a` + texto + línea en blanco + `'`.
+
+**Detección**:
+
+```sh
+grep -l '[^a-z_]daemon=' /etc/rc.d/* 2>/dev/null | while read f; do
+  grep -Fq '$daemon-' "$f" && ! grep -q '^daemon=' "$f" && echo "$f"
+done
+```
+
+(El `$daemon-` va entre comillas simples: expandirlo no sirve de nada y
+rompe el patrón.)
+
+**Ejemplo (8.0b1)**: `/etc/rc.d/unbound` declaraba `servicio` y usaba
+`$daemon-checkconf`; cambiando a `$servicio-checkconf` (y `$servicio-anchor`)
+`rcctl restart unbound` arranca, sin agregar `daemon=`.

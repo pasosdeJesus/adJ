@@ -247,11 +247,40 @@ done
 echo "[nfs] Verificando /etc/exports..."
 if ! grep -q "^${NFS_PATH} " /etc/exports 2>/dev/null; then
   echo "${NFS_PATH} -alldirs -network=${NFS_RED} -mask=${RED_MASCARA} -maproot=root" >> /etc/exports
-  rcctl enable portmap mountd nfsd 2>/dev/null || true
-  rcctl restart portmap mountd nfsd 2>/dev/null || true
   echo "  + ${NFS_PATH} exportado para ${NFS_RED}/${RED_MASCARA}"
 else
   echo "  = ${NFS_PATH} ya exportado"
+fi
+
+# Los servicios se habilitan y revisan siempre: un mountd caido deja las VM
+# esperando el montaje y prep-vm-ia-invitado se queda sin NFS.
+# rcctl enable deja los tres; ademas se asegura que mountd/nfsd no tengan
+# flags=NO en rc.conf.local (los deshabilita aunque esten "enabled").
+rcctl enable portmap mountd nfsd > /dev/null 2>&1 || true
+for srv in portmap mountd nfsd; do
+  grep -q "^${srv}_flags=.*NO" /etc/rc.conf.local 2>/dev/null &&
+    doas rcctl set $srv flags '' 2>/dev/null
+done
+if ! rcctl check portmap mountd nfsd > /dev/null 2>&1; then
+  echo "  ! Alguno de portmap/mountd/nfsd no esta corriendo; reiniciando"
+  rcctl restart portmap mountd nfsd > /dev/null 2>&1 || true
+  sleep 1
+fi
+fallan=""
+for srv in portmap mountd nfsd; do
+  rcctl check $srv > /dev/null 2>&1 || fallan="$fallan $srv"
+done
+if [ "$fallan" != "" ]; then
+  echo "  ! No arrancan:$fallan"
+  echo "    Revise con: rcctl check$fallan && rcctl log $fallan"
+  echo "    Suelen fallar por errores en /etc/exports (ver export(5))."
+  echo "    Tambien: rcctl log $fallan y /var/log/messages."
+  for srv in $fallan; do
+    doas rcctl log $srv 2>/dev/null | tail -n 3 | sed -e 's/^/    /'
+  done
+  NFS_SERVICIOS_FALLAN=1
+else
+  echo "  = portmap, mountd y nfsd activos"
 fi
 
 # ---- Sysctl forwarding ----
@@ -478,6 +507,47 @@ else
   echo "  = instalación omitida (INSTALAR=n)"
 fi
 
+# ---- DNS de las VM con el unbound del anfitrion ----
+# resolvd/dhcpleased en la VM ya anuncia la pasarela 100.64.N.2 como DNS;
+# falta que unbound escuche para la red de las VM y la autorice.
+UNBOUND_CONF=/var/unbound/etc/unbound.conf
+if [ -f "$UNBOUND_CONF" ]; then
+  echo "[unbound] Permitiendo consultas desde ${NFS_RED}/16..."
+  if ! grep -q 'prep-vm-ia' "$UNBOUND_CONF" 2>/dev/null; then
+    cp "$UNBOUND_CONF" "$UNBOUND_CONF.copia-prep-vm" 2>/dev/null
+    # Lo agregado va antes del primer "forward-zone|auth-zone|remote-control"
+    # para que quede dentro de la seccion "server:".
+    red="${NFS_RED}/16"
+    awk -v red="$red" '
+      BEGIN { hecho = 0 }
+      !hecho && /^remote-control:|^forward-zone:|^auth-zone:/ {
+        print "	# prep-vm-ia: DNS para las VM de vmd"
+        print "	interface: 0.0.0.0"
+        print "	interface: ::0"
+        print "	access-control: " red " allow"
+        print "	access-control: ::0/0 refuse"
+        print ""
+        hecho = 1
+      }
+      { print }
+      END { if (!hecho) print "	# prep-vm-ia: revisar a mano (falta seccion server:)" }'       "$UNBOUND_CONF" > "$UNBOUND_CONF.nuevo" &&
+      mv "$UNBOUND_CONF.nuevo" "$UNBOUND_CONF" &&
+      chmod 644 "$UNBOUND_CONF"
+    echo "  + ${UNBOUND_CONF} ampliado (copia en ${UNBOUND_CONF}.copia-prep-vm)"
+  else
+    echo "  = ${UNBOUND_CONF} ya tiene reglas prep-vm-ia"
+  fi
+  if rcctl check unbound > /dev/null 2>&1; then
+    doas rcctl reload unbound > /dev/null 2>&1 ||
+      doas rcctl restart unbound > /dev/null 2>&1 ||
+      echo "  ! No se pudo recargar unbound; revise unbound-checkconf"
+  else
+    echo "  = unbound no esta corriendo (las VM usaran el DNS del DHCP)"
+  fi
+else
+  echo "[unbound] No hay $UNBOUND_CONF; se omite DNS para las VM"
+fi
+
 # ---- Cortafuegos para las VM ----
 echo "[pf] Reglas para DHCP, web y NFS de las VM, y su salida NAT..."
 # El NAT sale por el grupo "egress" (pf.conf(5)); si no existe, se declara
@@ -493,18 +563,21 @@ if ! grep -q 'prep-vm-ia' /etc/pf.conf 2>/dev/null; then
   cp /etc/pf.conf /etc/pf.conf.copia-prep-vm
   cat >> /etc/pf.conf << FINPF
 
-# prep-vm-ia: servicios del anfitrion para las VM (DHCP, web, NFS) y salida
+# prep-vm-ia: servicios del anfitrion para las VM y su salida
 # Las VM usan "local interface" (tap), no vport0 de un switcher.
 set skip on tap
 pass in proto udp from ${NFS_RED}/10 to port 67
 pass in proto tcp from ${NFS_RED}/10 to port 80
 pass in proto { tcp udp } from ${NFS_RED}/10 to port 111
 pass in proto { tcp udp } from ${NFS_RED}/10 to port 2049
+# DNS: las VM consultan al unbound del anfitrion (pasarela 100.64.N.2)
+pass in on tap proto { udp tcp } from ${NFS_RED}/10 to port 53
+# Unbound escucha en 0.0.0.0 para las VM; no se permite el puerto 53 desde
+# la red externa (el anfitrion lo usa por 127.0.0.1)
+block in on egress proto { udp tcp } to port 53
 # Salida de las VM: el anfitrion ya tiene forwarding activado
 match out on egress from ${NFS_RED}/10 to any nat-to (egress)
 pass in from ${NFS_RED}/10 to any keep state
-# DNS para las VM (opcional, si el resolv.conf del anfitrion no se hereda)
-pass in proto { udp tcp } from ${NFS_RED}/10 to any port domain rdr-to 8.8.8.8 port domain
 FINPF
   pfctl -f /etc/pf.conf 2>/dev/null || true
   echo "  + /etc/pf.conf ampliado (copia en /etc/pf.conf.copia-prep-vm)"
@@ -549,7 +622,7 @@ else
 	elif [ "$EJECUTO_INSTADJ" -eq 1 ]; then
 		# Falta prep-vm-ia-invitado: arrancar con consola
 		echo "  + arrancando ${VM_NOMBRE} con consola para ejecutar prep-vm-ia-invitado"
-		echo "    Dentro de la VM ejecute: doas IA_USER=${VM_USUARIO} /usr/local/adJ/prep-vm-ia-invitado"
+		echo "    Dentro de la VM ejecute: IA_USER=${VM_USUARIO} doas /usr/local/adJ/prep-vm-ia-invitado"
 		vmctl start -c "$VM_NOMBRE"
 	else
 		# Falta inst-adJ.sh: arrancar con consola

@@ -39,7 +39,7 @@ set -e
 
 if [ -z "$IA_USER" ]; then
 	echo "Error: Defina IA_USER con el nombre del usuario que usará Crush/DeepSeek"
-	echo "  Ej: doas IA_USER=vtamara sh prep-vm-ia"
+	echo "  Ej: IA_USER=vtamara doas /usr/local/adJ/prep-vm-ia-invitado"
 	exit 1
 fi
 
@@ -97,10 +97,20 @@ if [ -n "${NFS_SERVER}" ] && [ -n "${NFS_PATH}" ]; then
 					opts="rw,nosuid,soft,intr,tcp"
 					;;
 			esac
-			mount -t nfs -o "$opts" \
-				"${NFS_SERVER}:${NFS_PATH}" "$dir" 2>/dev/null || true
-			if ! grep -q " ${dir} " /etc/fstab 2>/dev/null; then
-				echo "${NFS_SERVER}:${NFS_PATH} ${dir} nfs ${opts} 0 0" >> /etc/fstab
+			# Con timeout: sin export en el anfitrion o sin reglas en pf el
+			# montaje se cuelga y el script no avanza.
+			if timeout 15 mount -t nfs -o "$opts" \
+			    "${NFS_SERVER}:${NFS_PATH}" "$dir" 2>"$HOME/nfs-mount.err"; then
+				if ! grep -q " ${dir} " /etc/fstab 2>/dev/null; then
+					echo "${NFS_SERVER}:${NFS_PATH} ${dir} nfs ${opts} 0 0" >> /etc/fstab
+				fi
+			else
+				echo "  ! No se pudo montar ${NFS_SERVER}:${NFS_PATH} en ${dir}"
+				sed -e "s/^/    /" "$HOME/nfs-mount.err" 2>/dev/null
+				echo "    En el anfitrion revise: export en /etc/exports,"
+				echo "    portmap/mountd/nfsd activos y puertos 111 y 2049 en pf."
+				echo "    Sin NFS /var/www queda local (sin archivos compartidos)."
+				NFS_FALLO=1
 			fi
 			# Enlace compatible con las rutas de construccion de adJ:
 			# el NFS se monta en NFS_PATH y /var/www/adJ-ia apunta alli.
@@ -114,7 +124,9 @@ if [ -n "${NFS_SERVER}" ] && [ -n "${NFS_PATH}" ]; then
 					echo "  + /var/www/adJ-ia -> ${NFS_PATH}/adJ-ia"
 				fi
 			fi
-			echo "  + ${dir} montado via NFS"
+			if [ "${NFS_FALLO:-0}" = "0" ]; then
+				echo "  + ${dir} montado via NFS"
+			fi
 		fi
 	done
 else

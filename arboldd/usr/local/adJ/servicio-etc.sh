@@ -183,6 +183,17 @@ EOF
 w
 q
 EOF
+	# Uso de la variable: $daemon -> $servicio y $daemon-* -> $servicio-*
+	ed rc.d/$i >> /var/www/tmp/inst-adJ.bitacora 2>&1 <<EOF
+,s/\$daemon/\$servicio/g
+w
+q
+EOF
+	ed rc.d/$i >> /var/www/tmp/inst-adJ.bitacora 2>&1 <<EOF
+,s/\$service/\$servicio/g
+w
+q
+EOF
 
 
 done;
