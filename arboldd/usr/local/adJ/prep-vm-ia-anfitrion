@@ -10,6 +10,8 @@
 #   VM_NOMBRE   - Nombre de la VM (defecto: adJ-ia)
 #   VM_DISCO    - Ruta del disco qcow2 (defecto: /var/vmm/${VM_NOMBRE}.qcow2)
 #   VM_MEMORIA  - RAM para la VM (defecto: 12G)
+#   VM_CPUS     - CPUs virtuales de la VM (defecto: todas las del anfitrion,
+#                  maximo 64); útil para compilaciones grandes
 #   VM_TAMDISCO - Tamaño del disco (defecto: 66G: / 40G, swap 6G, /build 20G)
 #   PARTICION - 'T' MBR o 'G' GPT (defecto: T cuando el medio es CD-ROM,
 #               pues el instalador de adJ por CD no arranca en EFI)
@@ -64,6 +66,13 @@ done
 acus="${DOAS_USER:-$(logname 2>/dev/null || echo vtamara)}"
 VM_NOMBRE="${ARG_NOMBRE:-${VM_NOMBRE:-adJ-ia}}"
 VM_MEMORIA="${ARG_MEMORIA:-${VM_MEMORIA:-12G}}"
+VM_CPUS="${VM_CPUS:-$(sysctl -n hw.ncpuonline 2>/dev/null || echo 1)}"
+case "$VM_CPUS" in
+	''|*[!0-9]*) echo "VM_CPUS invalido: $VM_CPUS"; exit 1 ;;
+esac
+if [ "$VM_CPUS" -lt 1 ] || [ "$VM_CPUS" -gt 64 ]; then
+	echo "VM_CPUS debe estar entre 1 y 64 (vmd(8))"; exit 1
+fi
 VM_TAMDISCO="${VM_TAMDISCO:-66G}"
 VM_DISCO="${ARG_DISCO:-${VM_DISCO:-/var/vmm/${VM_NOMBRE}.qcow2}}"
 RED_IP_HOST="${RED_IP_HOST:-100.64.1.2}"
@@ -196,6 +205,7 @@ echo "=== prep-vm-ia-anfitrion: VM ${VM_NOMBRE} ==="
 RESUMEN="VM:       ${VM_NOMBRE}
 Disco:    ${VM_DISCO} (${VM_TAMDISCO})
 Memoria:  ${VM_MEMORIA}
+CPUs:     ${VM_CPUS}
 Usuario:  ${VM_USUARIO} (uid=${VM_UID})
 Zona hor: ${ZONA_HORARIA}
 NFS:      ${NFS_PATH}
@@ -344,6 +354,7 @@ if ! conf_vm; then
 # VM para Crush/DeepSeek - generada por prep-vm-ia-anfitrion
 vm "${VM_NOMBRE}" {
   memory ${VM_MEMORIA}
+  cpus ${VM_CPUS}
   enable
   local interface
   owner ${VM_USUARIO}
