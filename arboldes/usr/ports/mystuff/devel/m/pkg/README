@@ -16,7 +16,10 @@ First checks:
 Requirements
 
 Creating projects needs pnpm 11 (corepack enable pnpm).  pnpm 12 cannot be
-installed on OpenBSD: it only ships per-platform binaries.
+installed on OpenBSD: it only ships per-platform binaries (`npm i -g pnpm@12`
+fails with "pnpm does not ship a prebuilt binary for openbsd-x64").  pnpm's
+SECURITY.md supports 10.x and 11.x only until 2027-04-30, so pin 11 today and
+plan for that date.
 
 !!! DO NOT INSTALL m WITH npm AS root
 !!!
@@ -25,6 +28,19 @@ installed on OpenBSD: it only ships per-platform binaries.
 !!! From then on the package cannot be accounted for: pkg_check reports
 !!! "couldn't read packing-list", pkg_delete does not clean it up and
 !!! pkg_add -u may mix the port's files with npm's.
+
+Serving a generated project
+
+The project's `make prod` is verified: it goes through apps/web/bin/prod-restart,
+which stops the previous server of that port, refuses to start if another
+process holds it, and only reports success when the site answers and the pid is
+still alive.  Related targets: `make prod-check` (who holds the port? run it
+before the build) and `make prod-stop` (stop only that server).  The log is
+apps/web/prod.log and the pid apps/web/tmp/prod.pid.
+
+To receive template fixes in an existing project, run `m:update` inside it
+(it compares the project against the installed templates and asks file by
+file).  `m:check` reports layout findings and the command that fixes each one.
 
 For a version newer than the port, use a user copy:
 

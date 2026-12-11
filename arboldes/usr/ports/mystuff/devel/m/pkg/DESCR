@@ -22,6 +22,10 @@ Main commands:
 - eng:list, eng:sync, eng:check, eng:verify, eng:remove: self-contained
   engines added or removed without touching the core, with verifiable
   provenance when copied into the project.
+- next:check-codeframe-99348, next:fix-codeframe-99348: Next 16 on OpenBSD,
+  where the SWC bindings are WASM and the binding rejects the code-frame
+  options of Next (vercel/next.js#99348); the second command regenerates and
+  applies the patch.
 - req:list, req:show, req:cross, req:compare, req:sync-*: requirements in
   REQ/ synced with GitLab work items or GitHub issues.
 - ai:context, ai:edit, ai:readfile, ai:writefile, ai:grep,
@@ -36,4 +40,13 @@ Documentation:
   https://gitlab.com/pasosdeJesus/m/-/tree/main/doc/tutorial-contracts-openbsd-1
 
 Tested on OpenBSD/adJ with lang/node.  Creating projects requires pnpm 11
-(corepack enable pnpm): pnpm 12 cannot be installed on OpenBSD.
+(corepack enable pnpm).  pnpm 12 ships one native binary per platform and
+publishes none for openbsd-x64, so it cannot be installed here.
+
+This is a dated dependency: pnpm's SECURITY.md supports 11.x only until
+2027-04-30 (10.x and 11.x share that date, and `latest` on npm already points
+at 12).  After that date pnpm 11 gets no security fixes, so this package will
+depend on upstream continuing to publish the plain-JavaScript 11 line, on a
+built-from-source pnpm 12 (Rust, no openbsd-x64 tier-3 target) or on a fork.
+Installing with `npm i -g pnpm@12` on OpenBSD fails with "pnpm does not ship a
+prebuilt binary for openbsd-x64".

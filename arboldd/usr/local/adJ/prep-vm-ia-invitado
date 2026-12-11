@@ -7,6 +7,7 @@
 
 # Configuración esperada en el ambiente:
 #   IA_USER     - Usuario que usará Crush/DeepSeek (requerido)
+#   INSTALAR_GO - "s" para instalar Go (crush viene del paquete y no lo usa)
 #   NFS_SERVER  - IP o nombre del servidor NFS (opcional, ej: 100.64.1.2)
 #   NFS_PATH    - Ruta exportada en el servidor NFS (opcional, ej: /var/www/adJ-ia)
 # Si no se definen NFS_*, la ruta por omisión es el export de
@@ -141,46 +142,47 @@ else
 	fi
 fi
 
-# ---- Go (requerido por Crush) ----
-echo "[go] Instalando Go..."
-GO_VERSION="1.26.5"
-GO_TGZ="go${GO_VERSION}.openbsd-amd64.tar.gz"
-GO_URL="https://go.dev/dl/${GO_TGZ}"
-if [ -x /usr/local/go/bin/go ]; then
-	go_ver=$(/usr/local/go/bin/go version 2>/dev/null | awk '{print $3}')
-	echo "  = Go ya instalado: ${go_ver}"
+# ---- Go (opcional) ----
+# Crush viene como paquete de OpenBSD y no necesita Go. Se instala sólo si se
+# pide con INSTALAR_GO=s (o si ya estaba, se reporta).
+if [ "${INSTALAR_GO:-n}" = "s" ]; then
+	echo "[go] Instalando Go..."
+	GO_VERSION="${GO_VERSION:-1.26.5}"
+	GO_TGZ="go${GO_VERSION}.openbsd-amd64.tar.gz"
+	GO_URL="https://go.dev/dl/${GO_TGZ}"
+	if [ -x /usr/local/go/bin/go ]; then
+		go_ver=$(/usr/local/go/bin/go version 2>/dev/null | awk '{print $3}')
+		echo "  = Go ya instalado: ${go_ver}"
+	else
+		echo "  + descargando Go ${GO_VERSION}..."
+		ftp -o "/tmp/${GO_TGZ}" "$GO_URL"
+		rm -rf /usr/local/go
+		tar -C /usr/local -xzf "/tmp/${GO_TGZ}"
+		rm -f "/tmp/${GO_TGZ}"
+		echo "  + Go ${GO_VERSION} instalado"
+	fi
+elif [ -x /usr/local/go/bin/go ]; then
+	echo "[go] Go ya instalado: $(/usr/local/go/bin/go version 2>/dev/null | awk '{print $3}')"
 else
-	echo "  + descargando Go ${GO_VERSION}..."
-	ftp -o "/tmp/${GO_TGZ}" "$GO_URL"
-	echo "  + instalando en /usr/local/go..."
-	rm -rf /usr/local/go
-	tar -C /usr/local -xzf "/tmp/${GO_TGZ}"
-	rm -f "/tmp/${GO_TGZ}"
-	echo "  + Go ${GO_VERSION} instalado"
+	echo "[go] Se omite (crush ya no lo necesita; use INSTALAR_GO=s si lo quiere)"
 fi
-
-# Asegurar GOPATH para el usuario
-GOBIN="${HOME_IA}/go/bin"
-if ! grep -q '/go/bin' "${HOME_IA}/.profile" 2>/dev/null; then
-	echo "export GOPATH=${HOME_IA}/go" >> "${HOME_IA}/.profile"
-	echo "export PATH=\$PATH:/usr/local/go/bin:${GOBIN}" >> "${HOME_IA}/.profile"
-	chown "${IA_USER}:${IA_USER}" "${HOME_IA}/.profile"
-fi
-mkdir -p "$GOBIN"
-chown -R "${IA_USER}:${IA_USER}" "${HOME_IA}/go" 2>/dev/null || true
 
 # ---- Crush ----
+# Se instala del paquete de OpenBSD (pkg_add crush, 0.96.1 en 8.0): lo firma
+# OpenBSD y se actualiza con pkg_add -u. Si no está disponible, se avisa y no
+# se compila desde fuentes (en OpenBSD escasean los binarios de Go).
 echo "[crush] Instalando Crush..."
-if [ -x "${GOBIN}/crush" ]; then
-	echo "  = Crush ya instalado: $(${GOBIN}/crush --version 2>/dev/null || echo ok)"
+if (test -x /usr/local/bin/crush) ; then
+	echo "  = Crush ya instalado: $(/usr/local/bin/crush --version 2>/dev/null || echo ok)"
+elif pkg_info -e crush > /dev/null 2>&1 ; then
+	echo "  = Crush ya instalado (paquete)"
+elif (test -x /usr/local/bin/pkg_add) ; then
+	echo "  + instalando paquete crush"
+	PKG_PATH="${PKG_PATH:-http://cdn.openbsd.org/pub/OpenBSD/$(uname -r)/packages/amd64/}" \
+		pkg_add crush || echo "  ! No se pudo instalar crush; instálelo con: doas pkg_add crush"
 else
-	echo "  + compilando Crush (puede tomar varios minutos)..."
-	ulimit -d 20000000 2>/dev/null || true
-	su - "${IA_USER}" -c "PATH=\$PATH:/usr/local/go/bin:${GOBIN} GOPATH=${HOME_IA}/go go install github.com/charmbracelet/crush@latest"
-	echo "  + Crush instalado en ${GOBIN}/crush"
+	echo "  ! No hay pkg_add para instalar crush"
 fi
-
-
 
 # ---- Crush config ----
 echo "[crush] Configurando..."

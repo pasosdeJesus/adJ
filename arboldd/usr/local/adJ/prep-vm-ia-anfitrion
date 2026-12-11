@@ -336,6 +336,28 @@ if (test "$rc" != "0") then {
 
 vmctl show 2>/dev/null | grep -q "$VM_NOMBRE" || true
 
+# Recarga vmd solo si la configuracion es valida; "vmctl reload" arranca
+# todas las VM con "enable" que esten apagadas, así que se avisa antes.
+recargar_vmd() {
+	if ! vmd -n -f /etc/vm.conf > /dev/null 2>&1; then
+		echo "  ! /etc/vm.conf no valida; vmd no se recarga (revise con: vmd -n)"
+		return 1
+	fi
+	corriendo=$(vmctl show 2>/dev/null | awk '{print $NF}')
+	arrancaran=""
+	for v in $(awk '/^[[:space:]]*vm[[:space:]]*"/ {
+			name = $2; gsub(/["{]/, "", name)
+		}
+		/^[[:space:]]*enable[[:space:]]*$/ { if (name != "") print name }' \
+		/etc/vm.conf 2>/dev/null); do
+		echo "$corriendo" | grep -qx "$v" || arrancaran="$arrancaran $v"
+	done
+	if [ -n "$arrancaran" ]; then
+		echo "  ! vmctl reload arrancara:$arrancaran"
+	fi
+	vmctl reload > /dev/null 2>&1 || rcctl restart vmd > /dev/null 2>&1 || true
+}
+
 echo "[vmd] Configurando /etc/vm.conf..."
 # Cuenta solo una definicion activa (linea sin #): una VM comentada no la
 # conoce vmd y el arranque falla con "could not open disk image".
@@ -363,7 +385,7 @@ vm "${VM_NOMBRE}" {
 ${linea_cdrom}
 }
 FINVM
-  doas vmctl reload 2>/dev/null || rcctl restart vmd 2>/dev/null || true
+  recargar_vmd
   echo "  + VM ${VM_NOMBRE} configurada en /etc/vm.conf"
 else
   echo "  = VM ${VM_NOMBRE} ya configurada (definicion activa)"
@@ -383,7 +405,7 @@ else
           cp /etc/vm.conf /etc/vm.conf.copia-prep-cdrom &&
           mv /etc/vm.conf.nuevo /etc/vm.conf &&
           chmod 644 /etc/vm.conf
-        doas vmctl reload 2>/dev/null || rcctl restart vmd 2>/dev/null || true
+        recargar_vmd
         echo "  + cdrom agregado a la VM ${VM_NOMBRE} en /etc/vm.conf"
       fi
     else

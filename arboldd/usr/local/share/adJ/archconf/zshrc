@@ -7,9 +7,17 @@ export LANG=es_CO.UTF-8
 PATH=$HOME/bin:/bin:/sbin:/usr/bin:/usr/sbin:/usr/X11R6/bin:/usr/local/bin:/usr/local/sbin:/usr/games:/usr/local/jdk-1.8.0/bin:.
 
 export PATH HOME TERM
-# Repositorio de paquetes de la version de adJ en uso (ver .profile)
-export PKG_PATH=http://cdn.openbsd.org/pub/OpenBSD/8.0/packages/amd64/
-export PKG_PATH=http://ftp5.usa.openbsd.org/pub/OpenBSD/8.0/packages/amd64/
+# Repositorio de paquetes de la version en uso: se deduce de uname -r
+# (no se fija aquí, para que no quede vieja al subir de version)
+# uname -r da 8.0 (release) o 8.1 (current, aun sin paquetes estables):
+# con minor 0 hay repositorio estable; si no, snapshots.
+_adjver=$(uname -r | cut -d. -f1-2 | sed -e 's/p[0-9]*$//')
+case "$_adjver" in
+  *.0) ;;
+  *)   _adjver=snapshots ;;
+esac
+export PKG_PATH=http://cdn.openbsd.org/pub/OpenBSD/${_adjver}/packages/amd64/
+export PKG_PATH=http://ftp5.usa.openbsd.org/pub/OpenBSD/${_adjver}/packages/amd64/
 if (test "$TERM" = "xterm") then {
   export TERM=xterm-color
 } fi;

@@ -146,8 +146,9 @@ buscar los sets. La raíz se reserva para el sistema, los paquetes y los
 
 ## 4. Crush y DeepSeek
 
-`prep-vm-ia-invitado` instala Go en `/usr/local/go`, compila `crush` en
-`~/go/bin` y escribe `~/.config/crush/crush.json` con los proveedores
+`prep-vm-ia-invitado` instala `crush` con su **paquete de OpenBSD**
+(`pkg_add crush`, 0.06.1 en 8.0; no requiere Go) y escribe
+`~/.config/crush/crush.json` con los proveedores
 `deepseek` (`https://api.deepseek.com/v1`) y `deepseek-thinking`
 (`https://api.deepseek.com/anthropic`). La clave se toma de la variable de
 entorno `DEEPSEEK_API_KEY`; nunca se guarda en el repositorio.

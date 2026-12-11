@@ -8,3 +8,9 @@ Read the package readme for requirements and gotchas (pnpm 11, and why you
 must not install m with npm as root):
 
 	/usr/local/share/doc/pkg-readmes/m
+
+Creating a project needs pnpm 11; `latest` on npm is pnpm 12, which has no
+openbsd-x64 binary:
+
+	corepack enable pnpm
+	# or: npm i -g pnpm@11

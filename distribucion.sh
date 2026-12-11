@@ -860,6 +860,8 @@ if (test "$sn" = "s") then {
   paquete uriparser
   paquete firefox-esr
   paquete p5-HTML-Parser
+  paquete p5-Params-SomeUtil
+  paquete p5-IO-Multiplex
   paquete p5-Module-Build
   paquete p5-Unicode-Stringprep
   paquete p5-YAML-Tiny
