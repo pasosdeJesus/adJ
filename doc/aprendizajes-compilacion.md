@@ -124,8 +124,8 @@ recompilar los ~33 dependientes; solo `pcre2`, `tcl` y `tk`.
 
 Las particularidades de la VM de desarrollo con IA (bloqueo de `doas`,
 topología vmd/NFS, rutas del NFS) están en
-[aprendizajes-entorno-vm.md](aprendizajes-entorno-vm.md), generado por
-`arboldd/usr/local/adJ/prep-vm-ia-*`. Aquí sólo quedan patrones que valen
+[aprendizajes-entorno-vm.md](aprendizajes-entorno-vm.md), producido por el motor
+`vm` de `m` (`m eng:vm:super:prep`). Aquí sólo quedan patrones que valen
 para cualquier máquina.
 
 ---

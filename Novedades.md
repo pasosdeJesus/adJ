@@ -119,23 +119,17 @@ Novedades tomadas de <https://www.openbsd.org/80.html>
   fluxbox, `archconf` (rcup) y `zsh` en una sola pasada. `inst-adJ.sh` lo
   llama para el usuario que configura; cualquier otro usuario, aunque no
   esté en `wheel`, puede ejecutarlo para su propia cuenta.
-* Nuevos scripts para preparar máquinas virtuales de desarrollo con IA
-  (vmd + NFS + crush), en `/usr/local/adJ/`:
-  * `prep-vm-ia-anfitrion` — crea la VM en el anfitrión, exporta
-    `/var/www/adJ-ia` por NFS, abre el cortafuegos para DHCP/web/portmap/NFS,
-    agrega la salida de las VM con `nat-to (egress)` y opcionalmente
-    autoinstala adJ desde la ISO. Usa `local interface` (sin switch) y
-    verifica la entrada del anfitrión en `/etc/vm.conf` aunque no
-    autoinstale. El disco por omisión pasa a 66G (/, 40G; swap, 6G;
-    /build, 20G) y la partición se elige según el medio: MBR con CD-ROM y
-    GPT con USB, porque el CD no arranca en EFI.
-  * `prep-vm-ia-invitado` — configura una VM adJ ya instalada (Go, Crush,
-    montaje NFS, timecounter, ntpd); deja el catálogo de modelos limitado a
-    `deepseek-v4-flash`, enlaza `/var/www/adJ-ia` con el export del
-    anfitrión y detecta `NFS_SERVER` probando `100.64.N.2`, el gateway y
-    `100.64.1.1`.
-  * El entorno que estos scripts producen está descrito en
-    `doc/aprendizajes-entorno-vm.md`.
+* Para preparar máquinas virtuales de desarrollo con IA (vmd + NFS + crush) se
+  usa el motor `vm` de `m` (vendorizado en el paquete; órdenes `eng:vm:*`), que
+  reemplaza a los scripts `prep-vm-ia-anfitrion`/`-invitado` (retirados): en el
+  anfitrión `m eng:vm:super:prep <vm> --role host --apply` (crea la VM, exporta
+  `/var/www/adJ-ia` por NFS, cortafuegos/`pf` con ancla por VM, `unbound`,
+  disco, ISO/autoinstalación) y en la invitada `m eng:vm:super:prep <vm> --role guest
+  --apply` (Crush con catálogo sólo `deepseek-v4-flash`, montaje NFS, `pnpm`,
+  `ntpd`). Los comandos que necesitan root llevan el prefijo `super:`
+  (`eng:vm:super:prep`, `:init`, `:key`, `:up`, `:halt`, `:destroy`) y se
+  auto-elevan con `doas` cuando hace falta (no hace falta anteponer `doas`). El
+  entorno que produce está descrito en `doc/aprendizajes-entorno-vm.md`.
 
 ### 3.3 Paquetes
 
@@ -154,6 +148,14 @@ Novedades tomadas de <https://www.openbsd.org/80.html>
   extensión `mpdj` (`ai:*`, `eng:credentials:*`) y las dependencias
   opcionales (`contract-test` y `edr`) empaquetadas. Se instala
   `/usr/local/bin/m`.
+* El paquete `m` trae vendorizado el motor `vm` (`eng:vm:*`), que sustituye a los
+  scripts `prep-vm-ia-anfitrion`/`-invitado` (retirados de `/usr/local/adJ/`):
+  `m eng:vm:super:prep <vm> --role host|guest --apply` (motor vendorizable
+  `@pasosdejesus/vm`, publicado en GitLab con tag `vm-vX.Y.Z`). La lógica vive
+  en un parser real de `/etc/vm.conf` que valida antes de escribir, un ancla de
+  `pf` por VM, el montaje NFS del workspace y la verificación de
+  `crush --version`. Sin `--apply` sólo simula; los comandos privilegiados usan
+  `doas` (convención `eng:vm:super:*` y auto-elevación). Ver `README.md` del motor.
 * Actualizados postgresql a 18.6 y php a 8.5.11 desde la rama estable de
   OpenBSD 8.0.
 * Actualizados por fallas de seguridad críticas (22-23.Oct.2026):

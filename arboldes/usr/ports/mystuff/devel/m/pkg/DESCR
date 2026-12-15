@@ -22,6 +22,9 @@ Main commands:
 - eng:list, eng:sync, eng:check, eng:verify, eng:remove: self-contained
   engines added or removed without touching the core, with verifiable
   provenance when copied into the project.
+- eng:vm:*: vmd(8) workbench (the `vm` engine is vendored in the package):
+  parser of /etc/vm.conf, VM lifecycle and host/guest preparation for
+  guests with Crush/DeepSeek (work item 86).
 - next:check-codeframe-99348, next:fix-codeframe-99348: Next 16 on OpenBSD,
   where the SWC bindings are WASM and the binding rejects the code-frame
   options of Next (vercel/next.js#99348); the second command regenerates and

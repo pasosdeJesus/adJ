@@ -1,14 +1,15 @@
 # Entorno de desarrollo con IA: VM invitada adJ
 
-Este documento describe el entorno que crean `arboldd/usr/local/adJ/prep-vm-ia-anfitrion`
-y `arboldd/usr/local/adJ/prep-vm-ia-invitado` (solicitud
+Este documento describe el entorno que crea el motor `vm` de `m` (orden
+`m eng:vm:super:prep <vm> --role host|guest --apply`; solicitud
 [R-#19](https://gitlab.com/pasosdeJesus/adJ/-/issues/19)): una VM adJ usada para
 desarrollar adJ con un agente IA (Crush + DeepSeek). Los detalles propios de
 *cada* máquina viven aquí y no en `doc/aprendizajes-compilacion.md`, que sólo
 recoge patrones de compilación válidos para cualquier versión.
 
-Si algo no coincide con lo esperado en esta VM, la fuente de verdad son los
-scripts de `prep-vm-ia-*`, y la corrección debe ir a ellos, no a este documento.
+Si algo no coincide con lo esperado en esta VM, la fuente de verdad es el motor
+`vm` (`README.md` de `@pasosdejesus/vm` en `m`) y la corrección va a él, no a
+este documento.
 
 ---
 
@@ -18,19 +19,19 @@ scripts de `prep-vm-ia-*`, y la corrección debe ir a ellos, no a este documento
 anfitrion OpenBSD (vmd)
   ├── 100.64.1.1 ──── gateway DHCP interno de vmd
   ├── 100.64.1.2 ──── VM adJ-ia     (100.64.1.3)  — desarrollo adJ
-  └── NFS export: 100.64.0.0/16 → /var/www
+  └── NFS export: 100.64.0.0/16 → /var/www/adJ-ia
 ```
 
 Cada VM toma su IP del DHCP interno de `vmd` (el gateway), no de una IP fija
 del anfitrión. Todas usan `local interface`, sin `switcher` en
 `/etc/vm.conf`: `vmd` genera la subred y el DHCP por cada VM, y así varias
-conviven sin más. `prep-vm-ia-invitado` prueba `100.64.1.2`, el gateway y
+conviven sin más. `eng:vm:super:prep --role guest` prueba `100.64.1.2`, el gateway y
 `100.64.1.1` antes de montar el NFS.
 
 Si la red local no entrega IP, la VM cae en la oferta `inet 100.64.1.254/12`
 del `vm.conf`; con DHCP de la red manda el primer candado que se use.
 
-Valores por omisión de `prep-vm-ia-anfitrion`:
+Valores por omisión de `eng:vm:super:prep --role host`:
 
 | Variable | Valor por omisión |
 |----------|-------------------|
@@ -38,7 +39,8 @@ Valores por omisión de `prep-vm-ia-anfitrion`:
 | `RED_IP_HOST` | `100.64.1.2` |
 | `RED_IP_VM` | `100.64.1.3` |
 | `RED_MASCARA` | `255.255.0.0` |
-| `NFS_PATH` | `/var/www` |
+| `NFS_PATH` | `/var/www/adJ-ia` (export del anfitrión) |
+| `NFS_MOUNT` | `/var/www/adJ-ia` (punto de montaje en la invitada) |
 | `NFS_RED` | `100.64.0.0` |
 | `VMD_ID` | primer número de VM libre en `/etc/vm.conf` |
 | `OFERTA_DHCP` | `100.64.1.254` |
@@ -71,7 +73,7 @@ EFI. `/build` es donde se monta el sistema de construcción en la VM.
 El anfitrión exporta con:
 
 ```sh
-/var/www -alldirs -network=100.64.0.0 -mask=255.255.0.0 -maproot=root
+/var/www/adJ-ia -alldirs -network=100.64.0.0 -mask=255.255.0.0 -maproot=root
 ```
 
 y habilita `portmap mountd nfsd`. También amplía `/etc/pf.conf` (con copia en
@@ -107,10 +109,11 @@ instalador:
   y gid de la cuenta con `usermod -u`/`groupmod -g` y reasigna el home.
 - O exportar con `-maproot`/`-mapall` coherente con la cuenta de la VM.
 
-La VM invitada monta `/var/www` con `rw,nosuid,soft,intr,tcp` y lo deja en
-`/etc/fstab`; si el export no es `/var/www/adJ-ia` deja un enlace para que
+La VM invitada monta el export **directo en `/var/www/adJ-ia`** con
+`rw,nosuid,soft,intr,tcp` y lo deja en `/etc/fstab`. Si el export es otro
+(p. ej. `/var/www`), monta ahí y deja el enlace `/var/www/adJ-ia` para que
 las rutas de construcción (`/var/www/adJ-ia/adJ`) sigan funcionando. Si no
-hay NFS, `prep-vm-ia-invitado` crea `/var/www` local (sin espacio compartido).
+hay NFS, `eng:vm:super:prep --role guest` crea el directorio local (sin espacio compartido).
 
 ## 2. Verificar el entorno antes de compilar
 
@@ -146,8 +149,8 @@ buscar los sets. La raíz se reserva para el sistema, los paquetes y los
 
 ## 4. Crush y DeepSeek
 
-`prep-vm-ia-invitado` instala `crush` con su **paquete de OpenBSD**
-(`pkg_add crush`, 0.06.1 en 8.0; no requiere Go) y escribe
+`eng:vm:super:prep --role guest` instala `crush` con su **paquete de OpenBSD**
+(`pkg_add crush`, 0.96.1 en 8.0; no requiere Go) y escribe
 `~/.config/crush/crush.json` con los proveedores
 `deepseek` (`https://api.deepseek.com/v1`) y `deepseek-thinking`
 (`https://api.deepseek.com/anthropic`). La clave se toma de la variable de
@@ -159,6 +162,28 @@ son demasiado costosos para el proyecto (`AGENTS.md` §13).
 El CLI `m` llega por el paquete `mystuff/devel/m`; mientras no esté instalado,
 `~/comp/m/bin/m` sirve como árbol de desarrollo (`m ai:framework`,
 `m ai:principles`, `m ai:adJ`, `m ai:skill`).
+
+### `m eng:vm:super:prep` sustituye a los scripts de preparación
+
+Los scripts `prep-vm-ia-anfitrion` y `prep-vm-ia-invitado` se retiraron de
+`/usr/local/adJ/`; los sustituye el motor vendorizable `@pasosdejesus/vm`
+(`m eng:vm:super:prep <vm> --role host|guest`); sin `--apply` sólo simula.
+Diferencias que conviene tener presentes al depurar:
+
+- El rol del anfitrión deja las reglas de `pf` en un **ancla**
+  (`/etc/m-vm/<VM>.conf`, cargada con `anchor "m-vm/<VM>"`), no en
+  `pf.conf`: si algo no pasa, se revisa ese archivo y `pfctl -n -f` sobre él.
+- La línea de `/etc/exports` lleva encima `# m-vm: <VM>`; `eng:vm:super:destroy` la
+  retira junto con el ancla, la línea de `pf.conf` y el bloque de `vm.conf`
+  (previo `vmd -n`).
+- los comandos `eng:vm:super:*` (los que necesitan root) se **auto-elevan**
+  con `doas -n` conservando `HOME`/`XDG_CONFIG_HOME` del usuario, así que corren
+  sin anteponer `doas env …`; si `/etc/doas.conf` no permite ejecutar `m`/`node`
+  al usuario responden `[FAIL]` explicando qué regla agregar (en adJ
+  `permit nopass keepenv :wheel` ya lo cubre). Si se invoca con `doas env HOME=…
+  m eng:vm:super:prep …` también funciona (`M_VM_ELEVATED=1` evita la recursión).
+- `eng:vm:config <VM> --set …` ya crea la config si no existe (o `eng:vm:super:init`).
+- La salida sigue `LANG` (inglés por omisión, español con `LANG=es_CO.UTF-8`).
 
 ## 5. Nota operativa del agente
 
