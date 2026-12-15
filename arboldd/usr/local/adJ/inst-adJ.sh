@@ -341,7 +341,7 @@ clear;
 # En vmd el CD se configura con la opcion "cdrom" de /etc/vm.conf (o con
 # vmctl start -r); si no está, /dev/cd0a no existe y mount falla con
 # "Device not configured".
-if (test ! -c /dev/cd0a) then {
+if (test ! -b /dev/cd0a -a ! -c /dev/cd0a) then {
 	echo "No hay unidad de CD-ROM (/dev/cd0a). Si esta en una maquina virtual"
 	echo "agregue dentro del bloque vm de /etc/vm.conf la linea:"
 	echo '    cdrom "/ruta/AprendiendoDeJesus-...-amd64.iso"'

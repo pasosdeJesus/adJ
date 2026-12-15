@@ -72,8 +72,8 @@ Jesus is God incarnated, the Truth and the Logos.
    artifact under `/var/www/adJ-ia/adJ/` and delete them when the task ends. Never point a
    build or `qemu-autoinstall.js` at `/tmp` or `/home`.
 8. **VM environment details live in `doc/aprendizajes-entorno-vm.md`.** That environment is
-   produced by `arboldd/usr/local/adJ/prep-vm-ia-anfitrion` and `prep-vm-ia-invitado`
-   (vmd + NFS + Crush), so if something differs, fix the scripts, not the document.
+   produced by the `eng:vm:super:prep` engine of `m` (`@pasosdejesus/vm`, `packages/vm` in
+   `../m`; vmd + NFS + Crush), so if something differs, fix the engine, not the document.
    `doc/aprendizajes-compilacion.md` keeps only machine-independent patterns.
 
 ### 5. Confirm Your understanding of the documentation and the project

@@ -1,11 +1,14 @@
 # Entorno de desarrollo con IA: VM invitada adJ
 
 Este documento describe el entorno que crea el motor `vm` de `m` (orden
-`m eng:vm:super:prep <vm> --role host|guest --apply`; solicitud
-[R-#19](https://gitlab.com/pasosdeJesus/adJ/-/issues/19)): una VM adJ usada para
-desarrollar adJ con un agente IA (Crush + DeepSeek). Los detalles propios de
-*cada* máquina viven aquí y no en `doc/aprendizajes-compilacion.md`, que sólo
-recoge patrones de compilación válidos para cualquier versión.
+`m eng:vm:super:prep <vm> --role host|guest --apply`; motor `@pasosdejesus/vm`,
+`packages/vm` en `../m`, work item
+[m#86](https://gitlab.com/pasosDeJesus/m/-/work_items/86); solicitud
+adJ [R-#19](https://gitlab.com/pasosdeJesus/adJ/-/issues/19)): una VM adJ usada
+para desarrollar adJ con un agente IA (Crush + DeepSeek). Los detalles propios
+de *cada* máquina viven aquí y no en `doc/aprendizajes-compilacion.md`, que sólo
+recoge patrones de compilación válidos para cualquier versión. Los scripts
+`prep-vm-ia-anfitrion` y `prep-vm-ia-invitado` se retiraron.
 
 Si algo no coincide con lo esperado en esta VM, la fuente de verdad es el motor
 `vm` (`README.md` de `@pasosdejesus/vm` en `m`) y la corrección va a él, no a

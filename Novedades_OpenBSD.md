@@ -57,8 +57,6 @@ Con respecto a OpenBSD 8.0 las novedades son:
 		* inst-adJ.sh	Instala adJ
 		* inst-sivel.sh	Instala SIVeL
 		* inst.sh		Inicia inst-adJ
-		* prep-vm-ia-anfitrion 	Prepara anfitrión para VMs de desarrollo con IA
-		* prep-vm-ia-invitado 	Prepara VM invitada (Crush/DeepSeek, NFS, Go)
         * reconf-cuenta.sh reconfigura fluxbox, archconf y zsh en una cuenta.
 		* reflejazona.sh 	Genera zona reflejada para DNS
 		* repadicuenta.sh Ejecuta adicuenta para todo usuario
