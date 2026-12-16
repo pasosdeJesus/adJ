@@ -2,6 +2,7 @@ The m CLI is installed as /usr/local/bin/m.  Quick checks:
 
 	m --version
 	m --help
+	m eng:vm:list
 	m:create myproject "description"
 
 Read the package readme for requirements and gotchas (pnpm 11, and why you
@@ -9,8 +10,5 @@ must not install m with npm as root):
 
 	/usr/local/share/doc/pkg-readmes/m
 
-Creating a project needs pnpm 11; `latest` on npm is pnpm 12, which has no
-openbsd-x64 binary:
-
-	corepack enable pnpm
-	# or: npm i -g pnpm@11
+Virtual machines with vmd(8) and containing an AI agent (Crush/DeepSeek) in
+a guest are available through eng:vm:*; see the tutorial linked in the readme.

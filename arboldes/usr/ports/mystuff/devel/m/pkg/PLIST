@@ -3391,10 +3391,19 @@ lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/prep.d.ts
 lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/prep.d.ts.map
 lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/prep.js
 lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/prep.js.map
+lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/pty.d.ts
+lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/pty.d.ts.map
+lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/pty.js
+lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/pty.js.map
+lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/pty.node
 lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/register.d.ts
 lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/register.d.ts.map
 lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/register.js
 lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/register.js.map
+lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/ui.d.ts
+lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/ui.d.ts.map
+lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/ui.js
+lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/ui.js.map
 lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/vmconf.d.ts
 lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/vmconf.d.ts.map
 lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/vmconf.js
@@ -3404,6 +3413,8 @@ lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/vmd.d.ts.map
 lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/vmd.js
 lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/dist/vmd.js.map
 lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/m-engine.json
+lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/native/
+lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/native/pty.c
 lib/node_modules/@pasosdejesus/m/node_modules/@pasosdejesus/vm/package.json
 lib/node_modules/@pasosdejesus/m/node_modules/@pkgjs/
 lib/node_modules/@pasosdejesus/m/node_modules/@pkgjs/parseargs/
@@ -3606,11 +3617,12 @@ lib/node_modules/@pasosdejesus/m/node_modules/color-name/README.md
 lib/node_modules/@pasosdejesus/m/node_modules/color-name/index.js
 lib/node_modules/@pasosdejesus/m/node_modules/color-name/package.json
 lib/node_modules/@pasosdejesus/m/node_modules/command-exists/
+lib/node_modules/@pasosdejesus/m/node_modules/command-exists/.github/
+lib/node_modules/@pasosdejesus/m/node_modules/command-exists/.github/workflows/
+lib/node_modules/@pasosdejesus/m/node_modules/command-exists/.github/workflows/test.yml
 lib/node_modules/@pasosdejesus/m/node_modules/command-exists/.jshintrc
-lib/node_modules/@pasosdejesus/m/node_modules/command-exists/.travis.yml
 lib/node_modules/@pasosdejesus/m/node_modules/command-exists/LICENSE
 lib/node_modules/@pasosdejesus/m/node_modules/command-exists/README.md
-lib/node_modules/@pasosdejesus/m/node_modules/command-exists/appveyor.yml
 lib/node_modules/@pasosdejesus/m/node_modules/command-exists/index.js
 lib/node_modules/@pasosdejesus/m/node_modules/command-exists/lib/
 lib/node_modules/@pasosdejesus/m/node_modules/command-exists/lib/command-exists.js
@@ -3620,6 +3632,7 @@ lib/node_modules/@pasosdejesus/m/node_modules/command-exists/test/executable-scr
 lib/node_modules/@pasosdejesus/m/node_modules/command-exists/test/executable-script.js
 lib/node_modules/@pasosdejesus/m/node_modules/command-exists/test/non-executable-script.js
 lib/node_modules/@pasosdejesus/m/node_modules/command-exists/test/test.js
+lib/node_modules/@pasosdejesus/m/node_modules/command-exists/test/windows-injection.js
 lib/node_modules/@pasosdejesus/m/node_modules/commander/
 lib/node_modules/@pasosdejesus/m/node_modules/commander/LICENSE
 lib/node_modules/@pasosdejesus/m/node_modules/commander/Readme.md
@@ -4170,8 +4183,6 @@ lib/node_modules/@pasosdejesus/m/node_modules/he/README.md
 lib/node_modules/@pasosdejesus/m/node_modules/he/bin/
 lib/node_modules/@pasosdejesus/m/node_modules/he/bin/he
 lib/node_modules/@pasosdejesus/m/node_modules/he/he.js
-lib/node_modules/@pasosdejesus/m/node_modules/he/man/
-lib/node_modules/@pasosdejesus/m/node_modules/he/man/he.1
 lib/node_modules/@pasosdejesus/m/node_modules/he/package.json
 lib/node_modules/@pasosdejesus/m/node_modules/human-signals/
 lib/node_modules/@pasosdejesus/m/node_modules/human-signals/LICENSE
@@ -5321,4 +5332,4 @@ lib/node_modules/@pasosdejesus/m/src/wallet/README.md
 lib/node_modules/@pasosdejesus/m/src/wba/
 lib/node_modules/@pasosdejesus/m/src/wba/README.md
 @man man/man1/m.1
-share/doc/pkg-read${PKGSTEM}es/${PKGSTEM}
+share/doc/pkg-readmes/${PKGSTEM}
